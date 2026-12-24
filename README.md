@@ -56,7 +56,7 @@ Any keyboard handles sensitive text. These choices reduce some risks, but they a
 
 ## Known limits ##
 
-- **MobilKincstár:** the app rejected an earlier debug build of this keyboard on a Samsung device with Android 16. We do not claim that it accepts this beta. Use your phone's stock keyboard for apps that reject this one.
+- **MobilKincstár:** the app rejects this keyboard on a Samsung device with Android 16. This was confirmed with both an earlier debug build and the signed v1.42.0-beta.1 release. Use your phone's stock keyboard for apps that reject this one.
 - **Testing:** coverage across devices, Android versions, languages and apps is limited.
 - **Code checks:** some Android lint findings are still open.
 - **Dictionary packs:** packs made for the original app have not been confirmed to work with this beta.
@@ -73,6 +73,6 @@ These pages from the original project are still useful background, but may not m
 
 ## Source and license ##
 
-The source is at [argabor/hackerskeyboard](https://github.com/argabor/hackerskeyboard) and is available under the [Apache License 2.0](LICENSE). The [release guide](KIADAS.md) is in Hungarian.
+The source is at [argabor/hackerskeyboard](https://github.com/argabor/hackerskeyboard) and is available under the [Apache License 2.0](LICENSE). See the [release guide](RELEASING.md) for how releases are built and signed.
 
 Voice input uses Java source from [google-voice-typing-integration](https://github.com/ahmadkhan1/google-voice-typing-integration/tree/5763e36eab3167fdd15f9ff4cb86a7777cc74226), also under Apache 2.0, in place of the old prebuilt JAR.
