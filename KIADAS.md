@@ -1,13 +1,26 @@
 # Argabor Hacker’s Keyboard – kiadási útmutató
 
-Az új alkalmazás azonosítója `io.github.argabor.hackerskeyboard`, az [eredeti Hacker’s Keyboard](https://github.com/klausw/hackerskeyboard) azonosítója `org.pocketworkstation.pckeyboard`. A két alkalmazás egymás mellett telepíthető; az új változat nem frissíti az eredetit. A debug és a release változat viszont azonos csomagnevű, eltérő aláírás esetén a debug változatot el kell távolítani, ami törli a saját beállításait.
+Az új alkalmazás azonosítója `io.github.argabor.hackerskeyboard`, az [eredeti Hacker’s Keyboard](https://github.com/klausw/hackerskeyboard) azonosítója `org.pocketworkstation.pckeyboard`. A két alkalmazás egymás mellett telepíthető; az új változat nem frissíti az eredetit. A debug és a release változat viszont azonos csomagnevű, ezért eltérő aláírás esetén a debug változatot előbb el kell távolítani.
+
+**Aktuális kiadás: `v1.42.0-beta.1`, kizárólag tesztelésre.** Hivatalos tároló: [argabor/hackerskeyboard](https://github.com/argabor/hackerskeyboard).
+
+## Áttérés a debug változatról
+
+1. Az Android beállításaiban válts a telefon gyári billentyűzetére, és ellenőrizd, hogy tudsz vele írni.
+2. Távolítsd el a debug változatot. **Ez törli a beállításait.**
+3. Telepítsd a bétát, engedélyezd, majd állítsd be újra.
+
+Ebben a változatban nincs gyorsváltó másik billentyűzetre. A váltáshoz az Android saját beállításait használd.
 
 ## 1. Kiadás előtti ellenőrzés
 
 - Növeld az `app/build.gradle` fájlban a `versionCode` értékét, és aktualizáld a `versionName` mezőt.
 - Teszteld a telepítést, a billentyűzet engedélyezését, a magyar kiosztást és a frissítést.
 - Az [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) szerint mellékeld a licencet, őrizd meg az eredeti szerzői jogi és alkalmazandó `NOTICE` közleményeket. Minden módosított fájlban jól láthatóan jelezd a módosítást.
-- Ellenőrizd az `app/libs/voiceimeutils.jar` eredetét, licencét, forráskódját és továbbterjeszthetőségét. Tisztázatlan jogosultság esetén ne terjeszd.
+- Ellenőrizd, hogy a VoiceIME Java-forrásból fordul, és a régi `app/libs/voiceimeutils.jar` nincs a projektben. A forrás a [google-voice-typing-integration](https://github.com/ahmadkhan1/google-voice-typing-integration/tree/5763e36eab3167fdd15f9ff4cb86a7777cc74226) tárolóból származik, az F-Droid által is használt, rögzített `5763e36eab3167fdd15f9ff4cb86a7777cc74226` commitból. Őrizd meg az Apache 2.0 fejléceket, és jelöld a helyi módosításokat.
+- Ellenőrizd, hogy új telepítéskor a hangbevitel ki van kapcsolva, és a külön beszédfelismerő ablakot megnyitó tartalék megoldás (intent fallback) le van tiltva.
+- Ellenőrizd a kész APK engedélyeit: az `INTERNET` és a `RECORD_AUDIO` nem szerepelhet köztük.
+- Nézd át a nyitott lint-jelzéseket. A release build nem futtat automatikus lint-ellenőrzést, ezért a sikeres fordítás nem jelenti azt, hogy nincs nyitott hiba.
 
 ## 2. Aláírt APK készítése
 
@@ -40,9 +53,9 @@ A jelszavakat kizárólag a programok kérésére add meg. A kulcstárat és jel
 
 ## 3. Terjesztési lehetőségek
 
-**GitHub Releases – ingyenes:** a nyilvános tárolóba feltöltött, tesztelt commitból készíts verziócímkét, majd [új kiadást](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository). Mellékeld az ellenőrzött, aláírt APK-t, az SHA-256 ellenőrzőösszeget, a licencet és a változásjegyzéket. Debug APK-t ne publikálj.
+**GitHub Releases – ingyenes:** a nyilvános tárolóba feltöltött, tesztelt commitból készíts verziócímkét, majd [új kiadást](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository). A béta címkéje `v1.42.0-beta.1`; jelöld előzetes kiadásként (pre-release). Mellékeld az ellenőrzött, aláírt APK-t, az SHA-256 ellenőrzőösszeget, a licencet és a változásjegyzéket. A leírásban szerepeljenek az alábbi ismert korlátok is. Debug APK-t ne publikálj.
 
-**F-Droid – ingyenes:** külön azonosító, megkülönböztethető név, ikon, honosított szövegek, érdemi fejlesztések, aktív karbantartás és nyilvánosan fordítható szabad forráskód szükséges. A JAR-t lehetőleg forrásból fordítsd. Ellenőrizd a [befogadási feltételeket](https://f-droid.org/en/docs/Inclusion_Policy/), majd [kezdeményezd a felvételt](https://f-droid.org/en/docs/Submitting_to_F-Droid/). Eltérő aláírás esetén a kiadási csatornák közötti közvetlen frissítés nem működik.
+**F-Droid – ingyenes:** külön azonosító, megkülönböztethető név, ikon, honosított szövegek, érdemi fejlesztések, aktív karbantartás és nyilvánosan fordítható szabad forráskód szükséges. A VoiceIME már forrásból fordul, előre fordított JAR nélkül; ez önmagában nem jelenti a felvétel elfogadását. Ellenőrizd a [befogadási feltételeket](https://f-droid.org/en/docs/Inclusion_Policy/), majd [kezdeményezd a felvételt](https://f-droid.org/en/docs/Submitting_to_F-Droid/). Eltérő aláírás esetén a kiadási csatornák közötti közvetlen frissítés nem működik.
 
 **Google Play:** egyszeri 25 USD regisztrációs díj, személyazonosság-ellenőrzés, továbbá adott esetben eszközellenőrzés és kötelező tesztelés szükséges. [Hivatalos feltételek](https://support.google.com/googleplay/android-developer/answer/6112435)
 
@@ -50,4 +63,15 @@ A jelszavakat kizárólag a programok kérésére add meg. A kulcstárat és jel
 
 Az Android fejlesztőazonosítás bevezetése 2026-ban négy országban indult, 2027-ben fokozatosan bővül. Kiadás előtt ellenőrizd az [aktuális ütemezést](https://developer.android.com/developer-verification).
 
-**A kiadás és az aláírás nem garantálja, hogy a MobilKincstár elfogadja a billentyűzetet.**
+## 4. Ismert korlátok és adatkezelés
+
+Ezeket a kiadási leírásban is közöld:
+
+- **MobilKincstár:** az alkalmazás egy Samsung készüléken, Android 16 alatt elutasította a billentyűzet korábbi debug változatát. **Nem állítjuk, hogy ezt a bétát elfogadja; sem a kiadás, sem az aláírás nem garantálja ezt.** Ha egy alkalmazás elutasítja, használd a telefon gyári billentyűzetét.
+- **Tesztelés:** csak korlátozott számú eszközön és helyzetben történt, és maradtak nyitott lint-jelzések.
+- **Engedélyek:** az alkalmazás nem kér `INTERNET` és `RECORD_AUDIO` engedélyt.
+- **Helyi tanulás:** a billentyűzet a javaslatokhoz szavakat tárolhat az eszközön, és szavakat adhat az Android személyes szótárához. A jelszónak vagy személyre szabott tanulásból kizártnak jelölt mezőkben nem tanul, de ez az adott alkalmazás helyes jelölésétől függ.
+- **Biztonsági mentés:** az Android mentése tartalmazhatja a billentyűzet beállításait (shared preferences). A mentés helye az eszköztől és a mentési fióktól függ.
+- **Hangbevitel:** alapból ki van kapcsolva. Bekapcsolás után külön telepített szolgáltató, például a Google hangalapú gépelés végzi, saját engedélyekkel és adatkezelési feltételekkel; a hangot az interneten is továbbíthatja.
+
+Ezek a megoldások csökkentenek bizonyos kockázatokat, de nem jelentenek teljes biztonságot. A kiadási leírásban se állíts ilyet.

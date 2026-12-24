@@ -13,6 +13,7 @@
      See the License for the specific language governing permissions and
      limitations under the License.
 -->
+<!-- Modified by the Argabor fork: use the new application ID and turn voice input off by default. -->
 
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     	xmlns:hk="http://schemas.android.com/apk/res-auto"
@@ -101,7 +102,7 @@
             android:persistent="true"
             android:entryValues="@array/voice_input_modes_values"
             android:entries="@array/voice_input_modes"
-            android:defaultValue="@string/voice_mode_symbols"
+            android:defaultValue="@string/voice_mode_off"
             />
 
     <PreferenceScreen

@@ -29,6 +29,10 @@ enum EditorPrivacy {
         return this == NORMAL || this == NO_PERSONALIZED_LEARNING;
     }
 
+    boolean allowsVoice(boolean voiceEnabled) {
+        return voiceEnabled && allowsEditorAssistance();
+    }
+
     boolean allowsLearning() {
         return this == NORMAL;
     }

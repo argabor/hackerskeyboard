@@ -17,6 +17,7 @@
 ** limitations under the License.
 */
 -->
+<!-- Modified by the Argabor Hacker's Keyboard fork for Android 16. -->
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <!-- Title for Latin keyboard  -->
     <string name="english_ime_name">Argabor Hacker’s Keyboard</string>

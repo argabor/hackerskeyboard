@@ -1,3 +1,4 @@
+<!-- Modified by the Argabor Hacker's Keyboard fork for Android 16. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.VIBRATE"/>

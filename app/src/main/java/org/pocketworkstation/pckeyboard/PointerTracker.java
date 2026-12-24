@@ -14,6 +14,8 @@
  * the License.
  */
 
+// Modified by the Argabor Hacker's Keyboard fork for Android 16.
+
 package org.pocketworkstation.pckeyboard;
 
 import java.util.ArrayList;

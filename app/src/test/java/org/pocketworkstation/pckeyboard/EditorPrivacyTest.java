@@ -66,9 +66,25 @@ public class EditorPrivacyTest {
                 type | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, EditorInfo.IME_ACTION_DONE));
     }
 
+    @Test
+    public void disabledVoiceIsBlockedInEveryEditor() {
+        for (EditorPrivacy privacy : EditorPrivacy.values()) {
+            assertFalse(privacy.name(), privacy.allowsVoice(false));
+        }
+    }
+
+    @Test
+    public void enabledVoiceRequiresAnActiveNonPasswordEditor() {
+        assertTrue(EditorPrivacy.NORMAL.allowsVoice(true));
+        assertTrue(EditorPrivacy.NO_PERSONALIZED_LEARNING.allowsVoice(true));
+        assertFalse(EditorPrivacy.NO_EDITOR.allowsVoice(true));
+        assertFalse(EditorPrivacy.PASSWORD.allowsVoice(true));
+    }
+
     private static void assertPassword(int type, int imeOptions) {
         EditorPrivacy privacy = EditorPrivacy.from(type, imeOptions);
         assertEquals(EditorPrivacy.PASSWORD, privacy);
+        assertFalse(privacy.allowsVoice(true));
         assertFalse(privacy.allowsEditorAssistance());
         assertFalse(privacy.allowsLearning());
     }

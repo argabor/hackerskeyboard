@@ -1,34 +1,44 @@
 ---
 name: Bug report
-about: Report a defect
+about: Report a problem with Argabor Hacker’s Keyboard
 title: ''
 labels: ''
 assignees: ''
 
 ---
 
-**WARNING:** *This is a rather ancient project that was originally developed back in 2011 based on the Android 2.3 (Gingerbread) AOSP keyboard. While it still works as-is for many users, it would need some major rewrites to work with newer APIs, and some features such as language switching or popup keys don't work right on modern Android systems. I'm not currently planning on significant updates, and it's possible that it will stop working on modern devices or will no longer be updateable via the Google Play store due to minimum API level requirements. As of Aug 2024, Play Store requires targeting API level 33 (Android 13), while the code was written for API level 9 (Android 2.3) from 2011.*
+> **Modified template.** Changed by the Argabor fork from the original Hacker's Keyboard template. Use it only for [Argabor Hacker’s Keyboard](https://github.com/argabor/hackerskeyboard), not for the original app.
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**Before you post:** issues are public. Remove passwords, account details, private messages and other personal information from your text, screenshots and logs. Please also check the [known limits](https://github.com/argabor/hackerskeyboard#known-limits).
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+**What went wrong?**
+Describe the problem clearly and briefly.
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+**Steps to reproduce**
+1. Open '...'
+2. Tap or type '...'
+3. See the problem
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+Does it happen every time, sometimes, or did it happen only once?
 
-**Smartphone (please complete the following information):**
- - Device: [e.g. Pixel 3]
- - OS: [e.g. Android 10]
- - App version [e.g. 1.41.1]
+**What did you expect?**
+Describe what should have happened.
 
-**Additional context**
-Add any other context about the problem here.
+**Device and app**
+ - Device: [e.g. Samsung Galaxy S24]
+ - Android version: [e.g. 16]
+ - Keyboard version: [e.g. 1.42.0-beta.1]
+ - Installed from: [GitHub Releases, debug build, or built from source]
+ - App where it happened, and its version:
+
+**Keyboard setup**
+ - Language and layout: [e.g. Hungarian, 5-row]
+ - Portrait, landscape or both:
+ - Voice input: [off or on; if on, which voice typing app]
+ - Other settings you changed:
+
+**Does it work with another keyboard?**
+Try the same steps with your phone's stock keyboard and tell us what happens.
+
+**Screenshots or more details**
+Add anything else that helps. Use sample text instead of real private text.

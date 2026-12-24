@@ -14,19 +14,17 @@
  * the License.
  */
 
+// Modified by the Argabor fork: show the installed version, request notification permission, remove the unused voice confirmation.
+
 package org.pocketworkstation.pckeyboard;
 
 import java.util.HashMap;
 import java.util.Map;
 
 import android.Manifest;
-import android.app.Dialog;
 import android.app.backup.BackupManager;
-import android.content.DialogInterface;
 import android.content.SharedPreferences;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.content.pm.Signature;
 import android.content.res.Resources;
 import android.os.Build;
 import android.os.Bundle;
@@ -40,8 +38,7 @@ import android.text.InputType;
 import android.util.Log;
 
 public class LatinIMESettings extends PreferenceActivity
-        implements SharedPreferences.OnSharedPreferenceChangeListener,
-        DialogInterface.OnDismissListener {
+        implements SharedPreferences.OnSharedPreferenceChangeListener {
 
     private static final String QUICK_FIXES_KEY = "quick_fixes";
     private static final String PREDICTION_SETTINGS_KEY = "prediction_settings";
@@ -50,9 +47,6 @@ public class LatinIMESettings extends PreferenceActivity
     static final String INPUT_CONNECTION_INFO = "input_connection_info";    
 
     private static final String TAG = "LatinIMESettings";
-
-    // Dialog ids
-    private static final int VOICE_INPUT_CONFIRM_DIALOG = 0;
 
     private static final int REQUEST_POST_NOTIFICATIONS = 1;
 
@@ -64,11 +58,6 @@ public class LatinIMESettings extends PreferenceActivity
     private ListPreference mKeyboardModeLandscapePreference;
     private Preference mInputConnectionInfo;
     private Preference mLabelVersion;
-
-    private boolean mVoiceOn;
-
-    private boolean mOkClicked = false;
-    private String mVoiceModeOff;
 
     @Override
     protected void onCreate(Bundle icicle) {
@@ -100,9 +89,6 @@ public class LatinIMESettings extends PreferenceActivity
         
         SharedPreferences prefs = getPreferenceManager().getSharedPreferences();
         prefs.registerOnSharedPreferenceChangeListener(this);
-
-        mVoiceModeOff = getString(R.string.voice_mode_off);
-        mVoiceOn = !(prefs.getString(VOICE_SETTINGS_KEY, mVoiceModeOff).equals(mVoiceModeOff));
     }
 
     private boolean canPostNotifications() {
@@ -154,29 +140,7 @@ public class LatinIMESettings extends PreferenceActivity
         
         updateSummaries();
 
-        String version = "";
-        try {
-            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_SIGNATURES);
-            version = info.versionName;
-            boolean isOfficial = false;
-            for (Signature sig : info.signatures) {
-                byte[] b = sig.toByteArray();
-                int out = 0;
-                for (int i = 0; i < b.length; ++i) {
-                    int pos = i % 4;
-                    out ^= b[i] << (pos * 4);
-                }
-                if (out == -466825) {
-                    isOfficial = true;
-                }
-                //version += " [" + Integer.toHexString(out) + "]";
-            }
-            version += isOfficial ? " official" : " custom";
-        } catch (PackageManager.NameNotFoundException e) {
-            Log.e(TAG, "Could not find version info.");
-        }
-
-        mLabelVersion.setSummary(version);
+        mLabelVersion.setSummary(Main.getVersionName(this));
     }
 
     @Override
@@ -188,15 +152,6 @@ public class LatinIMESettings extends PreferenceActivity
 
     public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
         (new BackupManager(this)).dataChanged();
-        // If turning on voice input, show dialog
-        if (VOICE_SETTINGS_KEY.equals(key) && !mVoiceOn) {
-            if (!prefs.getString(VOICE_SETTINGS_KEY, mVoiceModeOff)
-                    .equals(mVoiceModeOff)) {
-                showVoiceConfirmation();
-            }
-        }
-        mVoiceOn = !(prefs.getString(VOICE_SETTINGS_KEY, mVoiceModeOff).equals(mVoiceModeOff));
-        updateVoiceModeSummary();
         updateSummaries();
     }
 
@@ -282,6 +237,7 @@ public class LatinIMESettings extends PreferenceActivity
     }
 
     private void updateSummaries() {
+        updateVoiceModeSummary();
         Resources res = getResources();
         mSettingsKeyPreference.setSummary(
                 res.getStringArray(R.array.settings_key_modes)
@@ -293,34 +249,9 @@ public class LatinIMESettings extends PreferenceActivity
                 ));
     }
 
-    private void showVoiceConfirmation() {
-        mOkClicked = false;
-        showDialog(VOICE_INPUT_CONFIRM_DIALOG);
-    }
-
     private void updateVoiceModeSummary() {
         mVoicePreference.setSummary(
                 getResources().getStringArray(R.array.voice_input_modes_summary)
                 [mVoicePreference.findIndexOfValue(mVoicePreference.getValue())]);
-    }
-
-    @Override
-    protected Dialog onCreateDialog(int id) {
-        switch (id) {
-            default:
-                Log.e(TAG, "unknown dialog " + id);
-                return null;
-        }
-    }
-
-    public void onDismiss(DialogInterface dialog) {
-        if (!mOkClicked) {
-            // This assumes that onPreferenceClick gets called first, and this if the user
-            // agreed after the warning, we set the mOkClicked value to true.
-            mVoicePreference.setValue(mVoiceModeOff);
-        }
-    }
-
-    private void updateVoicePreference() {
     }
 }

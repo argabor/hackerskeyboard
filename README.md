@@ -1,10 +1,16 @@
-## Overview ##
+# Argabor Hacker’s Keyboard #
 
-**WARNING:** *This is a rather ancient project that was originally developed back in 2011 based on the Android 2.3 (Gingerbread) AOSP keyboard. While it still works as-is for many users, it would need some major rewrites to work with newer APIs, and some features such as language switching or popup keys don't work right on modern Android systems. I'm not currently planning on significant updates, and it's possible that it will stop working on modern devices or will no longer be updateable via the Google Play store due to minimum API level requirements. Play Store requires targeting API level 29 (Android 10), while the code was written for API level 9 (Android 2.3) from 2011.*
+> **Modified version.** This is an independent fork of [Hacker's Keyboard](https://github.com/klausw/hackerskeyboard) by Klaus Weidner and contributors. This README and other files have been changed from the original. The original project does not maintain or support this fork.
+
+> **Test release: v1.42.0-beta.1.** This beta is for testing only and has been tried on a limited number of setups. Keep another keyboard installed and enabled, and please read [Known limits](#known-limits) before you install it.
+
+## Overview ##
 
 Are you missing the key layout you're used to from your computer when using an Android device? This software keyboard has separate number keys, punctuation in the usual places, and arrow keys. It is based on the AOSP Gingerbread soft keyboard, so it supports multitouch for the modifier keys.
 
-This keyboard is especially useful if you use ConnectBot for SSH access. It provides working Tab/Ctrl/Esc keys, and the arrow keys are essential for devices such as the Xoom tablet or Nexus S that don't have a trackball or D-Pad.
+This keyboard is especially useful if you use ConnectBot for SSH access. It provides working Tab/Ctrl/Esc keys, and the arrow keys are essential for devices that don't have a trackball or D-Pad.
+
+![Five-row keyboard layout with number, modifier and arrow keys](hk-5row-en-s.png)
 
 The supported keyboard layouts include Armenian (Հայերեն), Arabic (العربية),
 British (en\_GB), Bulgarian (български език), Czech (Čeština), Danish (dansk),
@@ -19,19 +25,54 @@ Serbian (Српски), Slovak (Slovenčina), Slovenian
 Latinoamérica), Swedish (Svenska), Tamil (தமிழ்), Thai (ไทย), Turkish (Türkçe),
 and Ukrainian (українська мова).
 
-To install, get **[Hacker's
-Keyboard](https://play.google.com/store/apps/details?id=org.pocketworkstation.pckeyboard)**
-from the Play Store, plus optional [dictionary
-packs](https://play.google.com/store/apps/developer?id=Klaus+Weidner).
+## Install ##
 
-## Additional resources ##
+Get test builds only from this project's **[Releases page](https://github.com/argabor/hackerskeyboard/releases)**. If v1.42.0-beta.1 is not listed there, it has not been published yet. The Play Store listing for Hacker's Keyboard is the original app, not this fork.
 
-See the **[Release Notes](https://github.com/klausw/hackerskeyboard/wiki/ReleaseNotes)** for changes in the Play Store released versions.
+1. Download the APK and compare its SHA-256 checksum with the one in the release notes.
+2. Install the APK, then enable **Argabor Hacker’s Keyboard** in Android's keyboard settings.
+3. Select it as your current keyboard.
 
-Having problems? See the **[User's Guide](https://github.com/klausw/hackerskeyboard/wiki/UsersGuide)** and **[FAQ](https://github.com/klausw/hackerskeyboard/wiki/FrequentlyAskedQuestions)**, and check the [issue tracker](https://github.com/klausw/hackerskeyboard/issues) for known bugs or filing new ones.
+This fork has its own app ID, `io.github.argabor.hackerskeyboard`. It installs alongside the original app (`org.pocketworkstation.pckeyboard`) and does not update it or take over its settings.
 
-Comments, requests, or contributions? Join the [discussion group](http://groups.google.com/group/hackerskeyboard/).
+### If you have an earlier debug build of this fork ###
 
-Application developers: see [the page about keyboard support in applications](https://github.com/klausw/hackerskeyboard/wiki/KeyboardSupportInApplications) if you want to enable the additional keys in your Android application, the same method also works for hardware USB or Bluetooth keyboards.
+The debug build uses the same app ID but a different signing key, so the beta cannot update it. You need to remove the debug build first:
 
-![hk-5row-en-s.png](hk-5row-en-s.png)
+1. In Android settings, switch to your phone's stock keyboard and check that you can type with it.
+2. Uninstall the debug build. **This deletes its settings.**
+3. Install the beta and set it up again.
+
+This version has no quick switch to another keyboard. Use Android's own settings to change keyboards.
+
+## Privacy ##
+
+- **No direct internet or microphone access.** The app does not request the `INTERNET` or `RECORD_AUDIO` permission.
+- **Learning on your device.** The keyboard can store words you type to improve suggestions, and can add words to Android's personal dictionary. It does not learn in fields that apps mark as passwords or as "no personalized learning". This relies on each app marking its fields correctly.
+- **Backups.** Android backup can include the keyboard's shared preferences, which hold its settings. Where backups go depends on your device and backup account.
+- **Voice input is off by default.** If you turn it on, the microphone key hands over to a separate voice typing app, such as Google voice typing. That app has its own permissions and privacy terms, and may send audio over the internet.
+
+Any keyboard handles sensitive text. These choices reduce some risks, but they are not a guarantee of security.
+
+## Known limits ##
+
+- **MobilKincstár:** the app rejected an earlier debug build of this keyboard on a Samsung device with Android 16. We do not claim that it accepts this beta. Use your phone's stock keyboard for apps that reject this one.
+- **Testing:** coverage across devices, Android versions, languages and apps is limited.
+- **Code checks:** some Android lint findings are still open.
+- **Dictionary packs:** packs made for the original app have not been confirmed to work with this beta.
+
+## Help and feedback ##
+
+Report problems with this fork in **[its issue tracker](https://github.com/argabor/hackerskeyboard/issues)**, not in the original project's. Leave out passwords, account details and private text, including in screenshots.
+
+These pages from the original project are still useful background, but may not match this version:
+
+- [User's Guide](https://github.com/klausw/hackerskeyboard/wiki/UsersGuide)
+- [FAQ](https://github.com/klausw/hackerskeyboard/wiki/FrequentlyAskedQuestions)
+- [Keyboard support in applications](https://github.com/klausw/hackerskeyboard/wiki/KeyboardSupportInApplications), for app developers who want to support the additional keys. The same method works for hardware USB or Bluetooth keyboards.
+
+## Source and license ##
+
+The source is at [argabor/hackerskeyboard](https://github.com/argabor/hackerskeyboard) and is available under the [Apache License 2.0](LICENSE). The [release guide](KIADAS.md) is in Hungarian.
+
+Voice input uses Java source from [google-voice-typing-integration](https://github.com/ahmadkhan1/google-voice-typing-integration/tree/5763e36eab3167fdd15f9ff4cb86a7777cc74226), also under Apache 2.0, in place of the old prebuilt JAR.

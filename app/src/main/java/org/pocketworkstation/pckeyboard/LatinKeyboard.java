@@ -14,6 +14,8 @@
  * the License.
  */
 
+// Modified by the Argabor fork: show the microphone on the Fn keyboard only when voice input is enabled.
+
 package org.pocketworkstation.pckeyboard;
 
 import android.content.Context;
@@ -319,7 +321,11 @@ public class LatinKeyboard extends Keyboard {
         		setSettingsF1Key(mF1Key);
         	}
         } else if (mIsFnFullKeyboard) {
-    		setMicF1Key(mF1Key);        	
+            if (mVoiceEnabled) {
+                setMicF1Key(mF1Key);
+            } else {
+                setSettingsF1Key(mF1Key);
+            }
         } else {  // Symbols keyboard
             if (mVoiceEnabled && mHasVoiceButton) {
                 setMicF1Key(mF1Key);

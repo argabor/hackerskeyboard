@@ -14,6 +14,8 @@
  * the License.
  */
 
+// Modified by the Argabor fork: Android 16 compatibility, editor privacy, input and opt-in voice changes.
+
 package org.pocketworkstation.pckeyboard;
 
 import com.google.android.voiceime.VoiceRecognitionTrigger;
@@ -231,7 +233,7 @@ public class LatinIME extends InputMethodService implements
     private int mKeyboardModeOverridePortrait;
     private int mKeyboardModeOverrideLandscape;
     private int mCorrectionMode;
-    private boolean mEnableVoice = true;
+    private boolean mEnableVoice;
     private boolean mVoiceOnPrimary;
     private int mOrientation;
     private List<CharSequence> mSuggestPuncList;
@@ -812,10 +814,7 @@ public class LatinIME extends InputMethodService implements
                 : EditorPrivacy.from(attribute.inputType, attribute.imeOptions);
         mInputTypeNoAutoCorrect = !mEditorPrivacy.allowsEditorAssistance();
         mEnableVoiceButton = mEditorPrivacy.allowsEditorAssistance();
-        if (mEditorPrivacy == EditorPrivacy.PASSWORD) {
-            // Do not carry undelivered results from the legacy trigger past a password editor.
-            mVoiceRecognitionTrigger = null;
-        }
+        mVoiceRecognitionTrigger = null; // Never carry a trigger into another editor.
         clearEditorState();
         TextEntryState.newSession(mEditorPrivacy);
         updateCorrectionMode();
@@ -865,13 +864,7 @@ public class LatinIME extends InputMethodService implements
         final boolean allowAssistance = mEditorPrivacy.allowsEditorAssistance();
         final boolean enableVoiceButton = mEnableVoiceButton && mEnableVoice;
 
-        if (allowAssistance) {
-            if (mVoiceRecognitionTrigger == null) {
-                mVoiceRecognitionTrigger = new VoiceRecognitionTrigger(this);
-            }
-            mVoiceRecognitionTrigger.onStartInputView();
-        }
-        
+
         mInputTypeNoAutoCorrect = !allowAssistance;
         mPredictionOnForMode = false;
         mCompletionOn = false;
@@ -953,6 +946,7 @@ public class LatinIME extends InputMethodService implements
         }
         resetPrediction();
         loadSettings();
+        updateVoiceTrigger();
         setModCtrl(false);
         setModAlt(false);
         setModMeta(false);
@@ -1004,6 +998,7 @@ public class LatinIME extends InputMethodService implements
         super.onFinishInput();
         mEditorPrivacy = EditorPrivacy.NO_EDITOR;
         mEnableVoiceButton = false;
+        mVoiceRecognitionTrigger = null;
         clearEditorState();
         TextEntryState.endSession();
         updateCorrectionMode();
@@ -2088,7 +2083,7 @@ public class LatinIME extends InputMethodService implements
             toggleLanguage(false, false);
             break;
         case LatinKeyboardView.KEYCODE_VOICE:
-            if (mEditorPrivacy.allowsEditorAssistance() && mVoiceRecognitionTrigger != null
+            if (mEditorPrivacy.allowsVoice(mEnableVoice) && mVoiceRecognitionTrigger != null
                     && mVoiceRecognitionTrigger.isInstalled()) {
                 mVoiceRecognitionTrigger.startVoiceRecognition();
             }
@@ -3054,7 +3049,10 @@ public class LatinIME extends InputMethodService implements
             Log.w(TAG, "Not all flag settings handled, remaining=" + unhandledFlags);
         }
 
-        if (PREF_SELECTED_LANGUAGES.equals(key)) {
+        if (PREF_VOICE_MODE.equals(key)) {
+            loadVoiceSettings(sharedPreferences);
+            updateVoiceTrigger();
+        } else if (PREF_SELECTED_LANGUAGES.equals(key)) {
             mLanguageSwitcher.loadLocales(sharedPreferences);
             mRefreshKeyboardRequired = true;
         } else if (PREF_RECORRECTION_ENABLED.equals(key)) {
@@ -3475,6 +3473,31 @@ public class LatinIME extends InputMethodService implements
         return new Intent(this, settingsClass).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
 
+    private void loadVoiceSettings(SharedPreferences sp) {
+        final String voiceMode = sp.getString(PREF_VOICE_MODE,
+                getString(R.string.voice_mode_off));
+        boolean enableVoice = !voiceMode
+                .equals(getString(R.string.voice_mode_off));
+        boolean voiceOnPrimary = voiceMode
+                .equals(getString(R.string.voice_mode_main));
+        if (mKeyboardSwitcher != null
+                && (enableVoice != mEnableVoice || voiceOnPrimary != mVoiceOnPrimary)) {
+            mKeyboardSwitcher.setVoiceMode(enableVoice && mEnableVoiceButton, voiceOnPrimary);
+        }
+        mEnableVoice = enableVoice;
+        mVoiceOnPrimary = voiceOnPrimary;
+    }
+
+    private void updateVoiceTrigger() {
+        if (!mEditorPrivacy.allowsVoice(mEnableVoice)) {
+            mVoiceRecognitionTrigger = null;
+        } else if (mVoiceRecognitionTrigger == null) {
+            mVoiceRecognitionTrigger = new VoiceRecognitionTrigger(this);
+        } else {
+            mVoiceRecognitionTrigger.onStartInputView();
+        }
+    }
+
     private void loadSettings() {
         // Get the settings preferences
         SharedPreferences sp = PreferenceManager
@@ -3491,18 +3514,7 @@ public class LatinIME extends InputMethodService implements
         mShowSuggestions = sp.getBoolean(PREF_SHOW_SUGGESTIONS, mResources
                 .getBoolean(R.bool.default_suggestions));
 
-        final String voiceMode = sp.getString(PREF_VOICE_MODE,
-                getString(R.string.voice_mode_main));
-        boolean enableVoice = !voiceMode
-                .equals(getString(R.string.voice_mode_off));
-        boolean voiceOnPrimary = voiceMode
-                .equals(getString(R.string.voice_mode_main));
-        if (mKeyboardSwitcher != null
-                && (enableVoice != mEnableVoice || voiceOnPrimary != mVoiceOnPrimary)) {
-            mKeyboardSwitcher.setVoiceMode(enableVoice && mEnableVoiceButton, voiceOnPrimary);
-        }
-        mEnableVoice = enableVoice;
-        mVoiceOnPrimary = voiceOnPrimary;
+        loadVoiceSettings(sp);
 
         mAutoCorrectEnabled = sp.getBoolean(PREF_AUTO_COMPLETE, mResources
                 .getBoolean(R.bool.enable_autocorrect))

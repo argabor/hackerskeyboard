@@ -1,3 +1,5 @@
+# Modified by the Argabor Hacker's Keyboard fork for Android 16.
+
 cmake_minimum_required(VERSION 3.22.1)
 project(hackerskeyboard LANGUAGES CXX)
 

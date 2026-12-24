@@ -14,12 +14,15 @@
  * the License.
  */
 
+// Modified by the Argabor fork: show the installed version, keep the screen clear of system bars.
+
 package org.pocketworkstation.pckeyboard;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -27,6 +30,7 @@ import android.os.Bundle;
 import android.text.Html;
 import android.text.Spanned;
 import android.text.method.LinkMovementMethod;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -47,7 +51,7 @@ public class Main extends Activity {
         setContentView(R.layout.main);
         applySystemBarInsets(this);
         String html = getString(R.string.main_body);
-        html += "<p><i>Version: " + getString(R.string.auto_version) + "</i></p>";
+        html += "<p><i>Version: " + getVersionName(this) + "</i></p>";
         Spanned content = Html.fromHtml(html);
         TextView description = (TextView) findViewById(R.id.main_description);
         description.setMovementMethod(LinkMovementMethod.getInstance());
@@ -100,6 +104,18 @@ public class Main extends Activity {
                 startActivityForResult(new Intent(that, LatinIMESettings.class), 0);
             }
         });
+    }
+
+    /** Returns the version name of the installed app, or an empty string if unavailable. */
+    static String getVersionName(Context context) {
+        try {
+            String version = context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0).versionName;
+            return version == null ? "" : version;
+        } catch (PackageManager.NameNotFoundException e) {
+            Log.e("PCKeyboard", "Could not find version info.");
+            return "";
+        }
     }
 
     /**
