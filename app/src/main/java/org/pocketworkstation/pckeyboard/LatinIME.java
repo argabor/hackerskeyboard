@@ -16,13 +16,13 @@
 
 package org.pocketworkstation.pckeyboard;
 
-import org.pocketworkstation.pckeyboard.LatinIMEUtil.RingCharBuffer;
-
 import com.google.android.voiceime.VoiceRecognitionTrigger;
 
 import org.xmlpull.v1.XmlPullParserException;
 
+import android.Manifest;
 import android.app.AlertDialog;
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -32,6 +32,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.content.res.XmlResourceParser;
@@ -45,8 +46,6 @@ import android.os.SystemClock;
 import android.os.Vibrator;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceManager;
-import android.support.v4.app.NotificationCompat;
-import android.support.v4.app.NotificationManagerCompat;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.Log;
@@ -197,7 +196,7 @@ public class LatinIME extends InputMethodService implements
     private boolean mModFn;
     // Saved shift state when leaving alphabet mode, or when applying multitouch shift
     private int mSavedShiftState;
-    private boolean mPasswordText;
+    private EditorPrivacy mEditorPrivacy = EditorPrivacy.NO_EDITOR;
     private boolean mVibrateOn;
     private int mVibrateLen;
     private boolean mSoundOn;
@@ -401,8 +400,6 @@ public class LatinIME extends InputMethodService implements
         mVolDownAction = prefs.getString(PREF_VOL_DOWN, res.getString(R.string.default_vol_down));
         sKeyboardSettings.initPrefs(prefs, res);
 
-        mVoiceRecognitionTrigger = new VoiceRecognitionTrigger(this);
-        
         updateKeyboardOptions();
 
         PluginManager.getPluginDictionaries(getApplicationContext());
@@ -459,85 +456,71 @@ public class LatinIME extends InputMethodService implements
         LatinIME.sKeyboardSettings.keyboardHeightPercent = (float) screenHeightPercent;
     }
 
-    private void createNotificationChannel() {
-        // Create the NotificationChannel, but only on API 26+ because
-        // the NotificationChannel class is new and not in the support library
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            CharSequence name = getString(R.string.notification_channel_name);
-            String description = getString(R.string.notification_channel_description);
-            int importance = NotificationManager.IMPORTANCE_LOW;
-            NotificationChannel channel = new NotificationChannel(NOTIFICATION_CHANNEL_ID, name, importance);
-            channel.setDescription(description);
-            // Register the channel with the system; you can't change the importance
-            // or other notification behaviors after this
-            NotificationManager notificationManager = getSystemService(NotificationManager.class);
-            notificationManager.createNotificationChannel(channel);
+    private void setNotification(boolean visible) {
+        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (!visible || manager == null
+                || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                                != PackageManager.PERMISSION_GRANTED)
+                || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+                        && !manager.areNotificationsEnabled())) {
+            clearNotification(manager);
+            return;
+        }
+        if (mNotificationReceiver != null) {
+            return;
+        }
+
+        try {
+            Notification.Builder builder;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel channel = new NotificationChannel(NOTIFICATION_CHANNEL_ID,
+                        getString(R.string.notification_channel_name), NotificationManager.IMPORTANCE_LOW);
+                channel.setDescription(getString(R.string.notification_channel_description));
+                manager.createNotificationChannel(channel);
+                builder = new Notification.Builder(this, NOTIFICATION_CHANNEL_ID);
+            } else {
+                builder = new Notification.Builder(this).setPriority(Notification.PRIORITY_DEFAULT);
+            }
+
+            Intent showIntent = new Intent(NotificationReceiver.ACTION_SHOW).setPackage(getPackageName());
+            PendingIntent show = PendingIntent.getBroadcast(this, 1, showIntent,
+                    PendingIntent.FLAG_IMMUTABLE);
+            PendingIntent settings = PendingIntent.getActivity(this, 2,
+                    settingsIntent(LatinIMESettings.class), PendingIntent.FLAG_IMMUTABLE);
+            Notification notification = builder.setSmallIcon(R.drawable.icon_hk_notification)
+                    .setColor(0xff220044)
+                    .setTicker("Keyboard notification enabled.")
+                    .setContentTitle(getString(R.string.english_ime_name))
+                    .setContentText("Select this to open the keyboard. Disable in settings.")
+                    .setContentIntent(show)
+                    .setOngoing(true)
+                    .addAction(new Notification.Action.Builder(R.drawable.icon_hk_notification,
+                            getString(R.string.notification_action_settings), settings).build())
+                    .build();
+
+            NotificationReceiver receiver = new NotificationReceiver(this);
+            IntentFilter filter = new IntentFilter(NotificationReceiver.ACTION_SHOW);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(receiver, filter);
+            }
+            mNotificationReceiver = receiver;
+            manager.notify(NOTIFICATION_ONGOING_ID, notification);
+        } catch (SecurityException e) {
+            // Permission may have changed since we checked it. This feature is optional.
+            clearNotification(manager);
         }
     }
 
-    private void setNotification(boolean visible) {
-        String ns = Context.NOTIFICATION_SERVICE;
-        NotificationManager mNotificationManager = (NotificationManager) getSystemService(ns);
-
-        if (visible && mNotificationReceiver == null) {
-            createNotificationChannel();
-            int icon = R.drawable.icon;
-            CharSequence text = "Keyboard notification enabled.";
-            long when = System.currentTimeMillis();
-
-            // TODO: clean this up?
-            mNotificationReceiver = new NotificationReceiver(this);
-            final IntentFilter pFilter = new IntentFilter(NotificationReceiver.ACTION_SHOW);
-            pFilter.addAction(NotificationReceiver.ACTION_SETTINGS);
-            registerReceiver(mNotificationReceiver, pFilter);
-            
-            Intent notificationIntent = new Intent(NotificationReceiver.ACTION_SHOW);
-            PendingIntent contentIntent = PendingIntent.getBroadcast(getApplicationContext(), 1, notificationIntent, 0);
-            //PendingIntent contentIntent = PendingIntent.getActivity(this, 0, notificationIntent, 0);
-
-            Intent configIntent = new Intent(NotificationReceiver.ACTION_SETTINGS);
-            PendingIntent configPendingIntent =
-                    PendingIntent.getBroadcast(getApplicationContext(), 2, configIntent, 0);
-
-            String title = "Show Hacker's Keyboard";
-            String body = "Select this to open the keyboard. Disable in settings.";
-
-            NotificationCompat.Builder mBuilder = new NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-                    .setSmallIcon(R.drawable.icon_hk_notification)
-                    .setColor(0xff220044)
-                    .setAutoCancel(false) //Make this notification automatically dismissed when the user touches it -> false.
-                    .setTicker(text)
-                    .setContentTitle(title)
-                    .setContentText(body)
-                    .setContentIntent(contentIntent)
-                    .setOngoing(true)
-                    .addAction(R.drawable.icon_hk_notification, getString(R.string.notification_action_settings),
-                            configPendingIntent)
-                    .setPriority(NotificationCompat.PRIORITY_DEFAULT);
-
-            /*
-            Notification notification = new Notification.Builder(getApplicationContext())
-                    .setAutoCancel(false) //Make this notification automatically dismissed when the user touches it -> false.
-                    .setTicker(text)
-                    .setContentTitle(title)
-                    .setContentText(body)
-                    .setWhen(when)
-                    .setSmallIcon(icon)
-                    .setContentIntent(contentIntent)
-                    .getNotification();
-            notification.flags |= Notification.FLAG_ONGOING_EVENT | Notification.FLAG_NO_CLEAR;
-            mNotificationManager.notify(ID, notification);
-            */
-
-            NotificationManagerCompat notificationManager = NotificationManagerCompat.from(this);
-
-            // notificationId is a unique int for each notification that you must define
-            notificationManager.notify(NOTIFICATION_ONGOING_ID, mBuilder.build());
-
-        } else if (mNotificationReceiver != null) {
-            mNotificationManager.cancel(NOTIFICATION_ONGOING_ID);
+    private void clearNotification(NotificationManager manager) {
+        if (mNotificationReceiver != null) {
             unregisterReceiver(mNotificationReceiver);
             mNotificationReceiver = null;
+        }
+        if (manager != null) {
+            manager.cancel(NOTIFICATION_ONGOING_ID);
         }
     }
     
@@ -653,10 +636,9 @@ public class LatinIME extends InputMethodService implements
         //}
         unregisterReceiver(mReceiver);
         unregisterReceiver(mPluginManager);
-        if (mNotificationReceiver != null) {
-        	unregisterReceiver(mNotificationReceiver);
-            mNotificationReceiver = null;
-        }
+        PreferenceManager.getDefaultSharedPreferences(this)
+                .unregisterOnSharedPreferenceChangeListener(this);
+        setNotification(false);
         super.onDestroy();
     }
 
@@ -700,7 +682,7 @@ public class LatinIME extends InputMethodService implements
         mKeyboardSwitcher.recreateInputView();
         mKeyboardSwitcher.makeKeyboards(true);
         mKeyboardSwitcher.setKeyboardMode(KeyboardSwitcher.MODE_TEXT, 0,
-                shouldShowVoiceButton(getCurrentInputEditorInfo()));
+                mEnableVoiceButton && mEnableVoice);
         return mKeyboardSwitcher.getInputView();
     }
 
@@ -757,7 +739,75 @@ public class LatinIME extends InputMethodService implements
         mDeleteCount = 0;
         mJustAddedAutoSpace = false;
     }
-    
+
+    private void clearEditorState() {
+        mHandler.removeMessages(MSG_UPDATE_SUGGESTIONS);
+        mHandler.removeMessages(MSG_UPDATE_OLD_SUGGESTIONS);
+        mHandler.removeMessages(MSG_UPDATE_SHIFT_STATE);
+        mHandler.removeMessages(MSG_VOICE_RESULTS);
+        resetPrediction();
+        mWord.reset();
+        mWordHistory.clear();
+        mWordToSuggestions.clear();
+        mBestWord = null;
+        mEnteredText = null;
+        mJustRevertedSeparator = null;
+        mCommittedLength = 0;
+        mJustAccepted = false;
+        mLastSelectionStart = mLastSelectionEnd = -1;
+        mCompletions = null;
+        mCompletionOn = false;
+        mPredictionOnForMode = false;
+        mAutoSpace = false;
+        mIsShowingHint = false;
+        mComposeMode = false;
+        mComposeBuffer.clear();
+        mDeadAccentBuffer.clear();
+        LatinKeyboardView inputView = mKeyboardSwitcher.getInputView();
+        if (inputView != null && inputView.getKeyboard() != null) {
+            ((LatinKeyboard) inputView.getKeyboard()).setPreferredLetters(null);
+        }
+        onAutoCompletionStateChanged(false);
+        if (mCandidateView != null) {
+            mCandidateView.clear();
+            setCandidatesViewShown(false);
+        }
+    }
+
+    @Override
+    public void onStartInput(EditorInfo attribute, boolean restarting) {
+        super.onStartInput(attribute, restarting);
+        mEditorPrivacy = attribute == null ? EditorPrivacy.NO_EDITOR
+                : EditorPrivacy.from(attribute.inputType, attribute.imeOptions);
+        mInputTypeNoAutoCorrect = !mEditorPrivacy.allowsEditorAssistance();
+        mEnableVoiceButton = mEditorPrivacy.allowsEditorAssistance();
+        if (mEditorPrivacy == EditorPrivacy.PASSWORD) {
+            // Do not carry undelivered results from the legacy trigger past a password editor.
+            mVoiceRecognitionTrigger = null;
+        }
+        clearEditorState();
+        TextEntryState.newSession(mEditorPrivacy);
+        updateCorrectionMode();
+        if (attribute != null) {
+            mLastSelectionStart = attribute.initialSelStart;
+            mLastSelectionEnd = attribute.initialSelEnd;
+        }
+
+        LatinKeyboardView inputView = mKeyboardSwitcher.getInputView();
+        if (inputView != null) {
+            if (!mEditorPrivacy.allowsEditorAssistance()) {
+                inputView.closing(); // Dismiss existing previews and cancel their callbacks.
+                if (inputView.getKeyboard() != null) {
+                    mKeyboardSwitcher.setVoiceMode(false, mVoiceOnPrimary);
+                }
+            }
+            inputView.setPreviewEnabled(getPopupOn());
+        }
+        if (mKeyboardNotification && mNotificationReceiver == null) {
+            setNotification(true); // The user may have granted notification permission since creation.
+        }
+    }
+
     @Override
     public void onStartInputView(EditorInfo attribute, boolean restarting) {
         sKeyboardSettings.editorPackageName = attribute.packageName;
@@ -765,7 +815,6 @@ public class LatinIME extends InputMethodService implements
         sKeyboardSettings.editorFieldId = attribute.fieldId;
         sKeyboardSettings.editorInputType = attribute.inputType;
 
-        //Log.i("PCKeyboard", "onStartInputView " + attribute + ", inputType= " + Integer.toHexString(attribute.inputType) + ", restarting=" + restarting);
         LatinKeyboardView inputView = mKeyboardSwitcher.getInputView();
         // In landscape mode, this method gets called without the input view
         // being created.
@@ -780,30 +829,20 @@ public class LatinIME extends InputMethodService implements
 
         mKeyboardSwitcher.makeKeyboards(false);
 
-        TextEntryState.newSession(this);
+        TextEntryState.reset();
 
-        // Most such things we decide below in the switch statement, but we need to know
-        // now whether this is a password text field, because we need to know now (before
-        // the switch statement) whether we want to enable the voice button.
-        mPasswordText = false;
-        int variation = attribute.inputType & EditorInfo.TYPE_MASK_VARIATION;
-        if (variation == EditorInfo.TYPE_TEXT_VARIATION_PASSWORD
-                || variation == EditorInfo.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                || variation == 0xe0 /* EditorInfo.TYPE_TEXT_VARIATION_WEB_PASSWORD */
-        ) {
-            if ((attribute.inputType & EditorInfo.TYPE_MASK_CLASS) == EditorInfo.TYPE_CLASS_TEXT) {
-                mPasswordText = true;
-            }
-        }
-
-        mEnableVoiceButton = shouldShowVoiceButton(attribute);
+        final int variation = attribute.inputType & EditorInfo.TYPE_MASK_VARIATION;
+        final boolean allowAssistance = mEditorPrivacy.allowsEditorAssistance();
         final boolean enableVoiceButton = mEnableVoiceButton && mEnableVoice;
 
-        if (mVoiceRecognitionTrigger != null) {
+        if (allowAssistance) {
+            if (mVoiceRecognitionTrigger == null) {
+                mVoiceRecognitionTrigger = new VoiceRecognitionTrigger(this);
+            }
             mVoiceRecognitionTrigger.onStartInputView();
         }
         
-        mInputTypeNoAutoCorrect = false;
+        mInputTypeNoAutoCorrect = !allowAssistance;
         mPredictionOnForMode = false;
         mCompletionOn = false;
         mCompletions = null;
@@ -833,13 +872,8 @@ public class LatinIME extends InputMethodService implements
         case EditorInfo.TYPE_CLASS_TEXT:
             mKeyboardSwitcher.setKeyboardMode(KeyboardSwitcher.MODE_TEXT,
                     attribute.imeOptions, enableVoiceButton);
-            // startPrediction();
-            mPredictionOnForMode = true;
-            // Make sure that passwords are not displayed in candidate view
-            if (mPasswordText) {
-                mPredictionOnForMode = false;
-            }
-            if (variation == EditorInfo.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            mPredictionOnForMode = allowAssistance;
+            if (!allowAssistance || variation == EditorInfo.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
                     || variation == EditorInfo.TYPE_TEXT_VARIATION_PERSON_NAME
                     || !mLanguageSwitcher.allowAutoSpace()) {
                 mAutoSpace = false;
@@ -883,7 +917,7 @@ public class LatinIME extends InputMethodService implements
             }
             if ((attribute.inputType & EditorInfo.TYPE_TEXT_FLAG_AUTO_COMPLETE) != 0) {
                 mPredictionOnForMode = false;
-                mCompletionOn = isFullscreenMode();
+                mCompletionOn = allowAssistance && isFullscreenMode();
             }
             break;
         default:
@@ -900,25 +934,15 @@ public class LatinIME extends InputMethodService implements
                 || mCompletionOn, false /* needsInputViewShown */);
         updateSuggestions();
 
-        // If the dictionary is not big enough, don't auto correct
-        mHasDictionary = mSuggest.hasMainDictionary();
-
-        updateCorrectionMode();
-
-        inputView.setPreviewEnabled(mPopupOn);
+        inputView.setPreviewEnabled(getPopupOn());
         inputView.setProximityCorrectionEnabled(true);
         // If we just entered a text field, maybe it has some old text that
         // requires correction
         checkReCorrectionOnStart();
     }
 
-    private boolean shouldShowVoiceButton(EditorInfo attribute) {
-        // TODO Auto-generated method stub
-        return true;
-    }
-
     private void checkReCorrectionOnStart() {
-        if (mReCorrectionEnabled && isPredictionOn()) {
+        if (isReCorrectionOn()) {
             // First get the cursor position. This is required by
             // setOldSuggestions(), so that
             // it can pass the correct range to setComposingRegion(). At this
@@ -948,8 +972,11 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onFinishInput() {
         super.onFinishInput();
-
-        onAutoCompletionStateChanged(false);
+        mEditorPrivacy = EditorPrivacy.NO_EDITOR;
+        mEnableVoiceButton = false;
+        clearEditorState();
+        TextEntryState.endSession();
+        updateCorrectionMode();
 
         if (mKeyboardSwitcher.getInputView() != null) {
             mKeyboardSwitcher.getInputView().closing();
@@ -963,7 +990,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onFinishInputView(boolean finishingInput) {
         super.onFinishInputView(finishingInput);
-        // Remove penging messages related to update suggestions
+        // Remove pending messages related to update suggestions.
         mHandler.removeMessages(MSG_UPDATE_SUGGESTIONS);
         mHandler.removeMessages(MSG_UPDATE_OLD_SUGGESTIONS);
     }
@@ -1010,14 +1037,13 @@ public class LatinIME extends InputMethodService implements
         mLastSelectionStart = newSelStart;
         mLastSelectionEnd = newSelEnd;
 
-        if (mReCorrectionEnabled) {
+        if (isReCorrectionOn()) {
             // Don't look for corrections if the keyboard is not visible
             if (mKeyboardSwitcher != null
                     && mKeyboardSwitcher.getInputView() != null
                     && mKeyboardSwitcher.getInputView().isShown()) {
                 // Check if we should go in or out of correction mode.
-                if (isPredictionOn()
-                        && mJustRevertedSeparator == null
+                if (mJustRevertedSeparator == null
                         && (candidatesStart == candidatesEnd
                                 || newSelStart != oldSelStart || TextEntryState
                                 .isCorrecting())
@@ -1053,7 +1079,7 @@ public class LatinIME extends InputMethodService implements
      */
     @Override
     public void onExtractedTextClicked() {
-        if (mReCorrectionEnabled && isPredictionOn())
+        if (isReCorrectionOn())
             return;
 
         super.onExtractedTextClicked();
@@ -1070,7 +1096,7 @@ public class LatinIME extends InputMethodService implements
      */
     @Override
     public void onExtractedCursorMovement(int dx, int dy) {
-        if (mReCorrectionEnabled && isPredictionOn())
+        if (isReCorrectionOn())
             return;
 
         super.onExtractedCursorMovement(dx, dy);
@@ -1087,12 +1113,11 @@ public class LatinIME extends InputMethodService implements
         mWordToSuggestions.clear();
         mWordHistory.clear();
         super.hideWindow();
-        TextEntryState.endSession();
     }
 
     @Override
     public void onDisplayCompletions(CompletionInfo[] completions) {
-        if (mCompletionOn) {
+        if (mEditorPrivacy.allowsEditorAssistance() && mCompletionOn) {
             mCompletions = completions;
             if (completions == null) {
                 clearSuggestions();
@@ -1275,9 +1300,9 @@ public class LatinIME extends InputMethodService implements
                 }
                 mCommittedLength = mComposing.length();
                 if (manual) {
-                    TextEntryState.manualTyped(mComposing);
+                    TextEntryState.manualTyped();
                 } else {
-                    TextEntryState.acceptedTyped(mComposing);
+                    TextEntryState.acceptedTyped();
                 }
                 addToDictionaries(mComposing,
                         AutoDictionary.FREQUENCY_FOR_TYPED);
@@ -1438,6 +1463,9 @@ public class LatinIME extends InputMethodService implements
     }
 
     public boolean addWordToDictionary(String word) {
+        if (!mEditorPrivacy.allowsLearning() || mUserDictionary == null) {
+            return false;
+        }
         mUserDictionary.addWord(word, 128);
         // Suggestion strip should be updated after the operation of adding word
         // to the
@@ -1464,7 +1492,7 @@ public class LatinIME extends InputMethodService implements
             // Input method selector is available as a button in the soft key area, so just launch
             // HK settings directly. This also works around the alert dialog being clipped
             // in Android O.
-            startActivity(new Intent(this, LatinIMESettings.class));
+            launchSettings();
         } else {
             // Show an options menu with choices to change input method or open HK settings.
             if (!isShowingOptionDialog()) {
@@ -1485,8 +1513,8 @@ public class LatinIME extends InputMethodService implements
 
     private boolean isConnectbot() {
         EditorInfo ei = getCurrentInputEditorInfo();
+        if (ei == null || ei.packageName == null) return false;
         String pkg = ei.packageName;
-        if (ei == null || pkg == null) return false;
         return ((pkg.equalsIgnoreCase("org.connectbot")
             || pkg.equalsIgnoreCase("org.woltage.irssiconnectbot")
             || pkg.equalsIgnoreCase("com.pslib.connectbot")
@@ -2007,7 +2035,8 @@ public class LatinIME extends InputMethodService implements
             toggleLanguage(false, false);
             break;
         case LatinKeyboardView.KEYCODE_VOICE:
-            if (mVoiceRecognitionTrigger.isInstalled()) {
+            if (mEditorPrivacy.allowsEditorAssistance() && mVoiceRecognitionTrigger != null
+                    && mVoiceRecognitionTrigger.isInstalled()) {
                 mVoiceRecognitionTrigger.startVoiceRecognition();
             }
             //startListening(false /* was a button press, was not a swipe */);
@@ -2073,7 +2102,6 @@ public class LatinIME extends InputMethodService implements
             if (primaryCode != ASCII_ENTER) {
                 mJustAddedAutoSpace = false;
             }
-            RingCharBuffer.getInstance().push((char) primaryCode, x, y);
             if (isWordSeparator(primaryCode)) {
                 handleSeparator(primaryCode);
             } else {
@@ -2108,14 +2136,16 @@ public class LatinIME extends InputMethodService implements
         if (mPredicting) {
             commitTyped(ic, true);
         }
-        maybeRemovePreviousPeriod(text);
+        if (mEditorPrivacy.allowsEditorAssistance()) {
+            maybeRemovePreviousPeriod(text);
+        }
         ic.commitText(text, 1);
         ic.endBatchEdit();
         updateShiftKeyState(getCurrentInputEditorInfo());
         mKeyboardSwitcher.onKey(0); // dummy key code.
         mJustRevertedSeparator = null;
         mJustAddedAutoSpace = false;
-        mEnteredText = text;
+        mEnteredText = mEditorPrivacy.allowsLearning() ? text : null;
     }
 
     public void onCancel() {
@@ -2371,7 +2401,7 @@ public class LatinIME extends InputMethodService implements
                     if (mAutoCorrectEnabled) {
                         mJustAddedAutoSpace = true;
                     } else {
-                        TextEntryState.manualTyped("");
+                        TextEntryState.manualTyped();
                     }
                 }
             } else {
@@ -2416,7 +2446,6 @@ public class LatinIME extends InputMethodService implements
                 inputView.closing();
             }
         }
-        TextEntryState.endSession();
     }
 
     private void saveWordInHistory(CharSequence result) {
@@ -2425,7 +2454,7 @@ public class LatinIME extends InputMethodService implements
             return;
         }
         // Skip if result is null. It happens in some edge case.
-        if (TextUtils.isEmpty(result)) {
+        if (!mEditorPrivacy.allowsLearning() || TextUtils.isEmpty(result)) {
             return;
         }
 
@@ -2438,19 +2467,30 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void postUpdateSuggestions() {
+        if (!mEditorPrivacy.allowsEditorAssistance()) {
+            return;
+        }
         mHandler.removeMessages(MSG_UPDATE_SUGGESTIONS);
         mHandler.sendMessageDelayed(mHandler
                 .obtainMessage(MSG_UPDATE_SUGGESTIONS), 100);
     }
 
     private void postUpdateOldSuggestions() {
+        if (!isReCorrectionOn()) {
+            return;
+        }
         mHandler.removeMessages(MSG_UPDATE_OLD_SUGGESTIONS);
         mHandler.sendMessageDelayed(mHandler
                 .obtainMessage(MSG_UPDATE_OLD_SUGGESTIONS), 300);
     }
 
     private boolean isPredictionOn() {
-        return mPredictionOnForMode && isPredictionWanted();
+        return mEditorPrivacy.allowsEditorAssistance()
+                && mPredictionOnForMode && isPredictionWanted();
+    }
+
+    private boolean isReCorrectionOn() {
+        return mReCorrectionEnabled && isPredictionOn();
     }
 
     private boolean isPredictionWanted() {
@@ -2500,6 +2540,9 @@ public class LatinIME extends InputMethodService implements
 
     private void updateSuggestions() {
         LatinKeyboardView inputView = mKeyboardSwitcher.getInputView();
+        if (inputView == null || inputView.getKeyboard() == null) {
+            return;
+        }
         ((LatinKeyboard) inputView.getKeyboard()).setPreferredLetters(null);
 
         // Check if we have a suggestion engine attached.
@@ -2586,7 +2629,7 @@ public class LatinIME extends InputMethodService implements
             updateSuggestions();
         }
         if (mBestWord != null && mBestWord.length() > 0) {
-            TextEntryState.acceptedDefault(mWord.getTypedWord(), mBestWord);
+            TextEntryState.acceptedDefault(mWord.getTypedWord());
             mJustAccepted = true;
             pickSuggestion(mBestWord, false);
             // Add the word to the auto dictionary if it's not a known word
@@ -2598,7 +2641,9 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void pickSuggestionManually(int index, CharSequence suggestion) {
-        List<CharSequence> suggestions = mCandidateView.getSuggestions();
+        if (!mEditorPrivacy.allowsEditorAssistance() || mCandidateView == null) {
+            return;
+        }
 
         final boolean correcting = TextEntryState.isCorrecting();
         InputConnection ic = getCurrentInputConnection();
@@ -2643,14 +2688,14 @@ public class LatinIME extends InputMethodService implements
         } else {
             addToBigramDictionary(suggestion, 1);
         }
-        TextEntryState.acceptedSuggestion(mComposing.toString(), suggestion);
+        TextEntryState.acceptedSuggestion();
         // Follow it with a space
         if (mAutoSpace && !correcting) {
             sendSpace();
             mJustAddedAutoSpace = true;
         }
 
-        final boolean showingAddToDictionaryHint = index == 0
+        final boolean showingAddToDictionaryHint = mEditorPrivacy.allowsLearning() && index == 0
                 && mCorrectionMode > 0 && !mSuggest.isValidWord(suggestion)
                 && !mSuggest.isValidWord(suggestion.toString().toLowerCase());
 
@@ -2765,8 +2810,8 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void setOldSuggestions() {
-        if (mCandidateView != null
-                && mCandidateView.isShowingAddToDictionaryHint()) {
+        if (!isReCorrectionOn() || (mCandidateView != null
+                && mCandidateView.isShowingAddToDictionaryHint())) {
             return;
         }
         InputConnection ic = getCurrentInputConnection();
@@ -2806,7 +2851,7 @@ public class LatinIME extends InputMethodService implements
      */
     private void checkAddToDictionary(CharSequence suggestion,
             int frequencyDelta, boolean addToBigramDictionary) {
-        if (suggestion == null || suggestion.length() < 1)
+        if (!mEditorPrivacy.allowsLearning() || TextUtils.isEmpty(suggestion))
             return;
         // Only auto-add to dictionary if auto-correct is ON. Otherwise we'll be
         // adding words in situations where the user or application really
@@ -2858,7 +2903,7 @@ public class LatinIME extends InputMethodService implements
 
     public void revertLastWord(boolean deleteChar) {
         final int length = mComposing.length();
-        if (!mPredicting && length > 0) {
+        if (mEditorPrivacy.allowsEditorAssistance() && !mPredicting && length > 0) {
             final InputConnection ic = getCurrentInputConnection();
             mPredicting = true;
             mJustRevertedSeparator = ic.getTextBeforeCursor(1, 0);
@@ -3323,7 +3368,8 @@ public class LatinIME extends InputMethodService implements
     }
     
     /* package */void promoteToUserDictionary(String word, int frequency) {
-        if (mUserDictionary.isValidWord(word))
+        if (!mEditorPrivacy.allowsLearning() || mUserDictionary == null
+                || mUserDictionary.isValidWord(word))
             return;
         mUserDictionary.addWord(word, frequency);
     }
@@ -3333,13 +3379,13 @@ public class LatinIME extends InputMethodService implements
     }
 
     /* package */boolean getPopupOn() {
-        return mPopupOn;
+        return mEditorPrivacy.allowsEditorAssistance() && mPopupOn;
     }
 
     private void updateCorrectionMode() {
         mHasDictionary = mSuggest != null ? mSuggest.hasMainDictionary()
                 : false;
-        mAutoCorrectOn = (mAutoCorrectEnabled || mQuickFixes)
+        mAutoCorrectOn = mEditorPrivacy.allowsEditorAssistance() && (mAutoCorrectEnabled || mQuickFixes)
                 && !mInputTypeNoAutoCorrect && mHasDictionary;
         mCorrectionMode = (mAutoCorrectOn && mAutoCorrectEnabled) ? Suggest.CORRECTION_FULL
                 : (mAutoCorrectOn ? Suggest.CORRECTION_BASIC
@@ -3370,10 +3416,11 @@ public class LatinIME extends InputMethodService implements
     protected void launchSettings(
             Class<? extends PreferenceActivity> settingsClass) {
         handleClose();
-        Intent intent = new Intent();
-        intent.setClass(LatinIME.this, settingsClass);
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(intent);
+        startActivity(settingsIntent(settingsClass));
+    }
+
+    private Intent settingsIntent(Class<? extends PreferenceActivity> settingsClass) {
+        return new Intent(this, settingsClass).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
 
     private void loadSettings() {
@@ -3395,13 +3442,12 @@ public class LatinIME extends InputMethodService implements
         final String voiceMode = sp.getString(PREF_VOICE_MODE,
                 getString(R.string.voice_mode_main));
         boolean enableVoice = !voiceMode
-                .equals(getString(R.string.voice_mode_off))
-                && mEnableVoiceButton;
+                .equals(getString(R.string.voice_mode_off));
         boolean voiceOnPrimary = voiceMode
                 .equals(getString(R.string.voice_mode_main));
         if (mKeyboardSwitcher != null
                 && (enableVoice != mEnableVoice || voiceOnPrimary != mVoiceOnPrimary)) {
-            mKeyboardSwitcher.setVoiceMode(enableVoice, voiceOnPrimary);
+            mKeyboardSwitcher.setVoiceMode(enableVoice && mEnableVoiceButton, voiceOnPrimary);
         }
         mEnableVoice = enableVoice;
         mVoiceOnPrimary = voiceOnPrimary;
@@ -3500,7 +3546,6 @@ public class LatinIME extends InputMethodService implements
         final Printer p = new PrintWriterPrinter(fout);
         p.println("LatinIME state :");
         p.println("  Keyboard mode = " + mKeyboardSwitcher.getKeyboardMode());
-        p.println("  mComposing=" + mComposing.toString());
         p.println("  mPredictionOnForMode=" + mPredictionOnForMode);
         p.println("  mCorrectionMode=" + mCorrectionMode);
         p.println("  mPredicting=" + mPredicting);
@@ -3535,7 +3580,11 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onAutoCompletionStateChanged(boolean isAutoCompletion) {
-        mKeyboardSwitcher.onAutoCompletionStateChanged(isAutoCompletion);
+        LatinKeyboardView inputView = mKeyboardSwitcher.getInputView();
+        if (inputView != null && inputView.getKeyboard() != null) {
+            mKeyboardSwitcher.onAutoCompletionStateChanged(isAutoCompletion
+                    && mEditorPrivacy.allowsEditorAssistance());
+        }
     }
 
     static int getIntFromString(String val, int defVal) {

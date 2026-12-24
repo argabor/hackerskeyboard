@@ -43,16 +43,18 @@ public class UserDictionary extends ExpandableDictionary {
     public UserDictionary(Context context, String locale) {
         super(context, Suggest.DIC_USER);
         mLocale = locale;
-        // Perform a managed query. The Activity will handle closing and requerying the cursor
-        // when needed.
-        ContentResolver cres = context.getContentResolver();
-        
-        cres.registerContentObserver(Words.CONTENT_URI, true, mObserver = new ContentObserver(null) {
+        ContentObserver observer = new ContentObserver(null) {
             @Override
             public void onChange(boolean self) {
                 setRequiresReload(true);
             }
-        });
+        };
+        try {
+            context.getContentResolver().registerContentObserver(Words.CONTENT_URI, true, observer);
+            mObserver = observer;
+        } catch (SecurityException | IllegalArgumentException e) {
+            Log.w(TAG, "User dictionary observer unavailable");
+        }
 
         loadDictionary();
     }
@@ -60,22 +62,30 @@ public class UserDictionary extends ExpandableDictionary {
     @Override
     public synchronized void close() {
         if (mObserver != null) {
-            getContext().getContentResolver().unregisterContentObserver(mObserver);
-            mObserver = null;
+            try {
+                getContext().getContentResolver().unregisterContentObserver(mObserver);
+            } catch (SecurityException | IllegalArgumentException e) {
+                Log.w(TAG, "User dictionary observer could not be removed");
+            } finally {
+                mObserver = null;
+            }
         }
         super.close();
     }
 
     @Override
     public void loadDictionaryAsync() {
-        Cursor cursor = getContext().getContentResolver()
-                .query(Words.CONTENT_URI, PROJECTION, "(locale IS NULL) or (locale=?)", 
-                        new String[] { mLocale }, null);
-        addWords(cursor);
+        try (Cursor cursor = getContext().getContentResolver()
+                .query(Words.CONTENT_URI, PROJECTION, "(locale IS NULL) or (locale=?)",
+                        new String[] { mLocale }, null)) {
+            addWords(cursor);
+        } catch (SecurityException | IllegalArgumentException e) {
+            Log.w(TAG, "User dictionary read unavailable");
+        }
     }
 
     /**
-     * Adds a word to the dictionary and makes it persistent.
+     * Adds a word to the in-memory dictionary and persists it if the provider allows it.
      * @param word the word to add. If the word is capitalized, then the dictionary will
      * recognize it as a capitalized word when searched.
      * @param frequency the frequency of occurrence of the word. A frequency of 255 is considered
@@ -100,8 +110,13 @@ public class UserDictionary extends ExpandableDictionary {
 
         final ContentResolver contentResolver = getContext().getContentResolver();
         new Thread("addWord") {
+            @Override
             public void run() {
-                contentResolver.insert(Words.CONTENT_URI, values);
+                try {
+                    contentResolver.insert(Words.CONTENT_URI, values);
+                } catch (SecurityException | IllegalArgumentException e) {
+                    Log.w(TAG, "User dictionary write unavailable");
+                }
             }
         }.start();
 
@@ -140,6 +155,5 @@ public class UserDictionary extends ExpandableDictionary {
                 cursor.moveToNext();
             }
         }
-        cursor.close();
     }
 }

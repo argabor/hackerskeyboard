@@ -16,39 +16,7 @@
 
 package org.pocketworkstation.pckeyboard;
 
-import android.content.Context;
-import org.pocketworkstation.pckeyboard.Keyboard.Key;
-import android.text.format.DateFormat;
-import android.util.Log;
-
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.util.Calendar;
-
 public class TextEntryState {
-    
-    private static final boolean DBG = false;
-
-    private static final String TAG = "TextEntryState";
-
-    private static boolean LOGGING = false;
-
-    private static int sBackspaceCount = 0;
-    
-    private static int sAutoSuggestCount = 0;
-    
-    private static int sAutoSuggestUndoneCount = 0;
-    
-    private static int sManualSuggestCount = 0;
-    
-    private static int sWordNotInDictionaryCount = 0;
-    
-    private static int sSessionCount = 0;
-    
-    private static int sTypedChars;
-
-    private static int sActualChars;
-
     public enum State {
         UNKNOWN,
         START,
@@ -65,73 +33,29 @@ public class TextEntryState {
     }
 
     private static State sState = State.UNKNOWN;
+    private static boolean sTracksInput;
 
-    private static FileOutputStream sKeyLocationFile;
-    private static FileOutputStream sUserActionFile;
-    
-    public static void newSession(Context context) {
-        sSessionCount++;
-        sAutoSuggestCount = 0;
-        sBackspaceCount = 0;
-        sAutoSuggestUndoneCount = 0;
-        sManualSuggestCount = 0;
-        sWordNotInDictionaryCount = 0;
-        sTypedChars = 0;
-        sActualChars = 0;
-        sState = State.START;
-        
-        if (LOGGING) {
-            try {
-                sKeyLocationFile = context.openFileOutput("key.txt", Context.MODE_APPEND);
-                sUserActionFile = context.openFileOutput("action.txt", Context.MODE_APPEND);
-            } catch (IOException ioe) {
-                Log.e("TextEntryState", "Couldn't open file for output: " + ioe);
-            }
-        }
+    static void newSession(EditorPrivacy privacy) {
+        sTracksInput = privacy.allowsEditorAssistance();
+        reset();
     }
     
     public static void endSession() {
-        if (sKeyLocationFile == null) {
-            return;
-        }
-        try {
-            sKeyLocationFile.close();
-            // Write to log file            
-            // Write timestamp, settings,
-            String out = DateFormat.format("MM:dd hh:mm:ss", Calendar.getInstance().getTime())
-                    .toString()
-                    + " BS: " + sBackspaceCount
-                    + " auto: " + sAutoSuggestCount
-                    + " manual: " + sManualSuggestCount
-                    + " typed: " + sWordNotInDictionaryCount
-                    + " undone: " + sAutoSuggestUndoneCount
-                    + " saved: " + ((float) (sActualChars - sTypedChars) / sActualChars)
-                    + "\n";
-            sUserActionFile.write(out.getBytes());
-            sUserActionFile.close();
-            sKeyLocationFile = null;
-            sUserActionFile = null;
-        } catch (IOException ioe) {
-            
-        }
+        sTracksInput = false;
+        reset();
     }
     
-    public static void acceptedDefault(CharSequence typedWord, CharSequence actualWord) {
-        if (typedWord == null) return;
-        if (!typedWord.equals(actualWord)) {
-            sAutoSuggestCount++;
+    public static void acceptedDefault(CharSequence typedWord) {
+        if (sTracksInput && typedWord != null) {
+            sState = State.ACCEPTED_DEFAULT;
         }
-        sTypedChars += typedWord.length();
-        sActualChars += actualWord.length();
-        sState = State.ACCEPTED_DEFAULT;
-        displayState();
     }
 
     // State.ACCEPTED_DEFAULT will be changed to other sub-states
     // (see "case ACCEPTED_DEFAULT" in typedCharacter() below),
     // and should be restored back to State.ACCEPTED_DEFAULT after processing for each sub-state.
     public static void backToAcceptedDefault(CharSequence typedWord) {
-        if (typedWord == null) return;
+        if (!sTracksInput || typedWord == null) return;
         switch (sState) {
             case SPACE_AFTER_ACCEPTED:
             case PUNCTUATION_AFTER_ACCEPTED:
@@ -139,40 +63,32 @@ public class TextEntryState {
                 sState = State.ACCEPTED_DEFAULT;
                 break;
         }
-        displayState();
     }
 
-    public static void manualTyped(CharSequence typedWord) {
-        sState = State.START;
-        displayState();
+    public static void manualTyped() {
+        reset();
     }
 
-    public static void acceptedTyped(CharSequence typedWord) {
-        sWordNotInDictionaryCount++;
-        sState = State.PICKED_SUGGESTION;
-        displayState();
-    }
-
-    public static void acceptedSuggestion(CharSequence typedWord, CharSequence actualWord) {
-        sManualSuggestCount++;
-        State oldState = sState;
-        if (typedWord.equals(actualWord)) {
-            acceptedTyped(typedWord);
-        }
-        if (oldState == State.CORRECTING || oldState == State.PICKED_CORRECTION) {
-            sState = State.PICKED_CORRECTION;
-        } else {
+    public static void acceptedTyped() {
+        if (sTracksInput) {
             sState = State.PICKED_SUGGESTION;
         }
-        displayState();
+    }
+
+    public static void acceptedSuggestion() {
+        if (sTracksInput) {
+            sState = isCorrecting() ? State.PICKED_CORRECTION : State.PICKED_SUGGESTION;
+        }
     }
 
     public static void selectedForCorrection() {
-        sState = State.CORRECTING;
-        displayState();
+        if (sTracksInput) {
+            sState = State.CORRECTING;
+        }
     }
 
     public static void typedCharacter(char c, boolean isSeparator) {
+        if (!sTracksInput) return;
         boolean isSpace = c == ' ';
         switch (sState) {
             case IN_WORD:
@@ -225,58 +141,27 @@ public class TextEntryState {
                 sState = State.START;
                 break;
         }
-        displayState();
     }
     
     public static void backspace() {
+        if (!sTracksInput) return;
         if (sState == State.ACCEPTED_DEFAULT) {
             sState = State.UNDO_COMMIT;
-            sAutoSuggestUndoneCount++;
         } else if (sState == State.UNDO_COMMIT) {
             sState = State.IN_WORD;
         }
-        sBackspaceCount++;
-        displayState();
     }
 
     public static void reset() {
-        sState = State.START;
-        displayState();
+        sState = sTracksInput ? State.START : State.UNKNOWN;
     }
 
     public static State getState() {
-        if (DBG) {
-            Log.d(TAG, "Returning state = " + sState);
-        }
         return sState;
     }
 
     public static boolean isCorrecting() {
         return sState == State.CORRECTING || sState == State.PICKED_CORRECTION;
-    }
-
-    public static void keyPressedAt(Key key, int x, int y) {
-        if (LOGGING && sKeyLocationFile != null && key.codes[0] >= 32) {
-            String out = 
-                    "KEY: " + (char) key.codes[0] 
-                    + " X: " + x 
-                    + " Y: " + y
-                    + " MX: " + (key.x + key.width / 2)
-                    + " MY: " + (key.y + key.height / 2) 
-                    + "\n";
-            try {
-                sKeyLocationFile.write(out.getBytes());
-            } catch (IOException ioe) {
-                // TODO: May run out of space
-            }
-        }
-    }
-
-    private static void displayState() {
-        if (DBG) {
-            //Log.w(TAG, "State = " + sState, new Throwable());
-            Log.i(TAG, "State = " + sState);
-        }
     }
 }
 

@@ -20,12 +20,17 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Insets;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.Html;
 import android.text.Spanned;
 import android.text.method.LinkMovementMethod;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.TextView;
@@ -40,6 +45,7 @@ public class Main extends Activity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.main);
+        applySystemBarInsets(this);
         String html = getString(R.string.main_body);
         html += "<p><i>Version: " + getString(R.string.auto_version) + "</i></p>";
         Spanned content = Html.fromHtml(html);
@@ -94,6 +100,36 @@ public class Main extends Activity {
                 startActivityForResult(new Intent(that, LatinIMESettings.class), 0);
             }
         });
-    }    
-}
+    }
 
+    /**
+     * Android 15+ draws apps targeting SDK 35+ behind the system bars. Keep the whole
+     * screen, including the action bar, clear of the bars, display cutouts and keyboard.
+     * Call after the activity's content has been set.
+     */
+    static void applySystemBarInsets(Activity activity) {
+        if (Build.VERSION.SDK_INT < 35) return;
+
+        ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+        View screen = decor.getChildAt(0);
+        if (screen == null) return;
+        screen.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets windowInsets) {
+                Insets insets = windowInsets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+                return WindowInsets.CONSUMED;
+            }
+        });
+        screen.requestApplyInsets();
+
+        // The bars are now transparent over the light window background: use dark icons.
+        WindowInsetsController controller = activity.getWindow().getInsetsController();
+        if (controller != null) {
+            int lightBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            controller.setSystemBarsAppearance(lightBars, lightBars);
+        }
+    }
+}
