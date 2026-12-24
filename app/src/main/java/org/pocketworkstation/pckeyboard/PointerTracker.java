@@ -265,6 +265,16 @@ public class PointerTracker {
         mKeyAlreadyProcessed = true;
     }
 
+    void cancelPendingInput() {
+        updateKey(NOT_A_KEY);
+        mPreviousKey = NOT_A_KEY;
+        mKeyState.onMoveToNewKey(NOT_A_KEY, getLastX(), getLastY());
+        setAlreadyProcessed();
+        mIsRepeatableKey = false;
+        mIsInSlidingKeyInput = false;
+        resetMultiTap();
+    }
+
     public void onTouchEvent(int action, int x, int y, long eventTime) {
         switch (action) {
         case MotionEvent.ACTION_MOVE:
@@ -426,9 +436,9 @@ public class PointerTracker {
         mHandler.cancelPopupPreview();
         showKeyPreviewAndUpdateKey(NOT_A_KEY);
         mIsInSlidingKeyInput = false;
-        sendSlideKeys();
         if (mKeyAlreadyProcessed)
             return;
+        sendSlideKeys();
         int keyIndex = mKeyState.onUpKey(x, y);
         if (isMinorMoveBounce(x, y, keyIndex)) {
             // Use previous fixed key index and coordinates.
@@ -449,11 +459,9 @@ public class PointerTracker {
             debugLog("onCancelEvt:", x, y);
         mHandler.cancelKeyTimers();
         mHandler.cancelPopupPreview();
-        showKeyPreviewAndUpdateKey(NOT_A_KEY);
-        mIsInSlidingKeyInput = false;
-        int keyIndex = mKeyState.getKeyIndex();
-        if (isValidKeyIndex(keyIndex))
-           mProxy.invalidateKey(mKeys[keyIndex]);
+        cancelPendingInput();
+        clearSlideKeys();
+        mProxy.showPreview(NOT_A_KEY, this);
     }
 
     public void repeatKey(int keyIndex) {

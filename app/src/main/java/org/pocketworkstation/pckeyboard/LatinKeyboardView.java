@@ -332,6 +332,7 @@ public class LatinKeyboardView extends LatinKeyboardBaseView {
 
     @Override
     public boolean onTouchEvent(MotionEvent me) {
+        if (ignoreTouchAfterInputCancellation(me)) return true;
         LatinKeyboard keyboard = (LatinKeyboard) getKeyboard();
         if (LatinIME.sKeyboardSettings.showTouchPos || DEBUG_LINE) {
             mLastX = (int) me.getX();
@@ -470,6 +471,19 @@ public class LatinKeyboardView extends LatinKeyboardBaseView {
             mExtension.setVisibility(VISIBLE);
         }
         mExtension.setShiftState(getShiftState()); // propagate shift state
+    }
+
+    @Override
+    void cancelPendingInput() {
+        super.cancelPendingInput();
+        if (mExtension != null) mExtension.cancelPendingInput();
+        mExtensionVisible = false;
+        mFirstEvent = false;
+        mDroppingEvents = false;
+        mDisableDisambiguation = false;
+        if (getKeyboard() instanceof LatinKeyboard) {
+            ((LatinKeyboard) getKeyboard()).keyReleased();
+        }
     }
 
     @Override

@@ -20,6 +20,7 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.preference.PreferenceManager;
+import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.InflateException;
 
@@ -329,7 +330,13 @@ public class KeyboardSwitcher implements
             Configuration conf = orig.getConfiguration();
             Locale saveLocale = conf.locale;
             conf.locale = LatinIME.sKeyboardSettings.inputLocale;
-            orig.updateConfiguration(conf, null);
+            // Keyboard sizes its keys from the display width, so leave out any
+            // navigation bar at the side while the keyboard is being built.
+            DisplayMetrics saveMetrics = new DisplayMetrics();
+            saveMetrics.setTo(orig.getDisplayMetrics());
+            DisplayMetrics imeMetrics = ImeInsets.withoutSideNavigationBars(
+                    mInputMethodService, saveMetrics);
+            orig.updateConfiguration(conf, imeMetrics);
             keyboard = new LatinKeyboard(mInputMethodService, id.mXml,
                     id.mKeyboardMode, id.mKeyboardHeightPercent);
             keyboard.setVoiceMode(hasVoiceButton(id.mXml == R.xml.kbd_symbols), mHasVoice);
@@ -348,7 +355,7 @@ public class KeyboardSwitcher implements
             mKeyboards.put(id, new SoftReference<LatinKeyboard>(keyboard));
 
             conf.locale = saveLocale;
-            orig.updateConfiguration(conf, null);
+            orig.updateConfiguration(conf, imeMetrics == null ? null : saveMetrics);
         }
         return keyboard;
     }
@@ -639,6 +646,7 @@ public class KeyboardSwitcher implements
             mInputView.setExtensionLayoutResId(THEMES[newLayout]);
             mInputView.setOnKeyboardActionListener(mInputMethodService);
             mInputView.setPadding(0, 0, 0, 0);
+            ImeInsets.keepAboveNavigationBar(mInputView);
             mLayoutId = newLayout;
         }
         mInputMethodService.mHandler.post(new Runnable() {

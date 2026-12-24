@@ -21,6 +21,7 @@ import com.google.android.voiceime.VoiceRecognitionTrigger;
 import org.xmlpull.v1.XmlPullParserException;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -504,13 +505,21 @@ public class LatinIME extends InputMethodService implements
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
             } else {
-                registerReceiver(receiver, filter);
+                registerShowReceiverBeforeApi33(receiver, filter);
             }
             mNotificationReceiver = receiver;
             manager.notify(NOTIFICATION_ONGOING_ID, notification);
         } catch (SecurityException e) {
             // Permission may have changed since we checked it. This feature is optional.
             clearNotification(manager);
+        }
+    }
+
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
+    private void registerShowReceiverBeforeApi33(NotificationReceiver receiver, IntentFilter filter) {
+        // The export flags were added in API 33; only older Android uses this registration.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(receiver, filter);
         }
     }
 
@@ -540,7 +549,7 @@ public class LatinIME extends InputMethodService implements
      * @return returns array of dictionary resource ids
      */
     /* package */static int[] getDictionary(Resources res) {
-        String packageName = LatinIME.class.getPackage().getName();
+        String packageName = res.getResourcePackageName(R.xml.dictionary);
         XmlResourceParser xrp = res.getXml(R.xml.dictionary);
         ArrayList<Integer> dictionaries = new ArrayList<Integer>();
 
@@ -763,6 +772,12 @@ public class LatinIME extends InputMethodService implements
         mComposeMode = false;
         mComposeBuffer.clear();
         mDeadAccentBuffer.clear();
+        mShiftKeyState.onRelease();
+        mSymbolKeyState.onRelease();
+        mCtrlKeyState.onRelease();
+        mAltKeyState.onRelease();
+        mMetaKeyState.onRelease();
+        mFnKeyState.onRelease();
         LatinKeyboardView inputView = mKeyboardSwitcher.getInputView();
         if (inputView != null && inputView.getKeyboard() != null) {
             ((LatinKeyboard) inputView.getKeyboard()).setPreferredLetters(null);
@@ -776,6 +791,11 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onStartInput(EditorInfo attribute, boolean restarting) {
+        LatinKeyboardView inputView = mKeyboardSwitcher.getInputView();
+        if (inputView != null) {
+            inputView.cancelPendingInput();
+            inputView.closing();
+        }
         super.onStartInput(attribute, restarting);
         mEditorPrivacy = attribute == null ? EditorPrivacy.NO_EDITOR
                 : EditorPrivacy.from(attribute.inputType, attribute.imeOptions);
@@ -793,10 +813,8 @@ public class LatinIME extends InputMethodService implements
             mLastSelectionEnd = attribute.initialSelEnd;
         }
 
-        LatinKeyboardView inputView = mKeyboardSwitcher.getInputView();
         if (inputView != null) {
             if (!mEditorPrivacy.allowsEditorAssistance()) {
-                inputView.closing(); // Dismiss existing previews and cancel their callbacks.
                 if (inputView.getKeyboard() != null) {
                     mKeyboardSwitcher.setVoiceMode(false, mVoiceOnPrimary);
                 }
@@ -821,6 +839,8 @@ public class LatinIME extends InputMethodService implements
         if (inputView == null) {
             return;
         }
+        inputView.cancelPendingInput();
+        inputView.closing();
 
         if (mRefreshKeyboardRequired) {
             mRefreshKeyboardRequired = false;
@@ -924,7 +944,6 @@ public class LatinIME extends InputMethodService implements
             mKeyboardSwitcher.setKeyboardMode(KeyboardSwitcher.MODE_TEXT,
                     attribute.imeOptions, enableVoiceButton);
         }
-        inputView.closing();
         resetPrediction();
         loadSettings();
         updateShiftKeyState(attribute);
@@ -971,6 +990,11 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInput() {
+        LatinKeyboardView inputView = mKeyboardSwitcher.getInputView();
+        if (inputView != null) {
+            inputView.cancelPendingInput();
+            inputView.closing();
+        }
         super.onFinishInput();
         mEditorPrivacy = EditorPrivacy.NO_EDITOR;
         mEnableVoiceButton = false;
@@ -978,9 +1002,6 @@ public class LatinIME extends InputMethodService implements
         TextEntryState.endSession();
         updateCorrectionMode();
 
-        if (mKeyboardSwitcher.getInputView() != null) {
-            mKeyboardSwitcher.getInputView().closing();
-        }
         if (mAutoDictionary != null)
             mAutoDictionary.flushPendingWrites();
         if (mUserBigramDictionary != null)
@@ -1492,7 +1513,7 @@ public class LatinIME extends InputMethodService implements
             // Input method selector is available as a button in the soft key area, so just launch
             // HK settings directly. This also works around the alert dialog being clipped
             // in Android O.
-            launchSettings();
+            startActivity(settingsIntent(LatinIMESettings.class));
         } else {
             // Show an options menu with choices to change input method or open HK settings.
             if (!isShowingOptionDialog()) {

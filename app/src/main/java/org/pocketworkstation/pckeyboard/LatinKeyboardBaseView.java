@@ -239,6 +239,7 @@ public class LatinKeyboardBaseView extends View implements PointerTracker.UIProx
 
     private final ArrayList<PointerTracker> mPointerTrackers = new ArrayList<PointerTracker>();
     private boolean mIgnoreMove = false;
+    private boolean mIgnoreTouchUntilDown;
 
     // TODO: Let the PointerTracker class manage this pointer queue
     private final PointerQueue mPointerQueue = new PointerQueue();
@@ -426,6 +427,10 @@ public class LatinKeyboardBaseView extends View implements PointerTracker.UIProx
 
         public void remove(PointerTracker tracker) {
             mQueue.remove(tracker);
+        }
+
+        public void clear() {
+            mQueue.clear();
         }
 
         public boolean isInSlidingKeyInput() {
@@ -774,6 +779,9 @@ public class LatinKeyboardBaseView extends View implements PointerTracker.UIProx
      * @see #isPreviewEnabled()
      */
     public void setPreviewEnabled(boolean previewEnabled) {
+        if (mShowPreview && !previewEnabled) {
+            dismissPreviewImmediately();
+        }
         mShowPreview = previewEnabled;
     }
 
@@ -1185,30 +1193,36 @@ public class LatinKeyboardBaseView extends View implements PointerTracker.UIProx
     }
 
     public void showPreview(int keyIndex, PointerTracker tracker) {
-        int oldKeyIndex = mOldPreviewKeyIndex;
-        mOldPreviewKeyIndex = keyIndex;
-        final boolean isLanguageSwitchEnabled = (mKeyboard instanceof LatinKeyboard)
-                && ((LatinKeyboard)mKeyboard).isLanguageSwitchEnabled();
-        // We should re-draw popup preview when 1) we need to hide the preview, 2) we will show
-        // the space key preview and 3) pointer moves off the space key to other letter key, we
-        // should hide the preview of the previous key.
-        final boolean hidePreviewOrShowSpaceKeyPreview = (tracker == null)
-                || tracker.isSpaceKey(keyIndex) || tracker.isSpaceKey(oldKeyIndex);
-        // If key changed and preview is on or the key is space (language switch is enabled)
-        if (oldKeyIndex != keyIndex
-                && (mShowPreview
-                        || (hidePreviewOrShowSpaceKeyPreview && isLanguageSwitchEnabled))) {
-            if (keyIndex == NOT_A_KEY) {
-                mHandler.cancelPopupPreview();
-                mHandler.dismissPreview(mDelayAfterPreview);
-            } else if (tracker != null) {
-                int delay = mShowPreview ? mDelayBeforePreview : mDelayBeforeSpacePreview;
-                mHandler.popupPreview(delay, keyIndex, tracker);
-            }
+        int previewKeyIndex = canShowKeyPreview(keyIndex, tracker) ? keyIndex : NOT_A_KEY;
+        if (mOldPreviewKeyIndex == previewKeyIndex) return;
+        mOldPreviewKeyIndex = previewKeyIndex;
+        if (previewKeyIndex != NOT_A_KEY) {
+            int delay = mShowPreview ? mDelayBeforePreview : mDelayBeforeSpacePreview;
+            mHandler.popupPreview(delay, previewKeyIndex, tracker);
+        } else if (mShowPreview) {
+            mHandler.cancelPopupPreview();
+            mHandler.dismissPreview(mDelayAfterPreview);
+        } else {
+            dismissPreviewImmediately();
         }
     }
 
+    private boolean canShowKeyPreview(int keyIndex, PointerTracker tracker) {
+        return tracker != null && keyIndex != NOT_A_KEY
+                && (mShowPreview || (mKeyboard instanceof LatinKeyboard
+                        && ((LatinKeyboard) mKeyboard).isLanguageSwitchEnabled()
+                        && tracker.isSpaceKey(keyIndex)));
+    }
+
+    private void dismissPreviewImmediately() {
+        mOldPreviewKeyIndex = NOT_A_KEY;
+        mHandler.cancelPopupPreview();
+        mHandler.cancelDismissPreview();
+        if (mPreviewPopup != null) mPreviewPopup.dismiss();
+    }
+
     private void showKey(final int keyIndex, PointerTracker tracker) {
+        if (keyIndex != mOldPreviewKeyIndex || !canShowKeyPreview(keyIndex, tracker)) return;
         Key key = tracker.getKey(keyIndex);
         if (key == null)
             return;
@@ -1606,6 +1620,7 @@ public class LatinKeyboardBaseView extends View implements PointerTracker.UIProx
     }
 
     public boolean onTouchEvent(MotionEvent me, boolean continuing) {
+        if (ignoreTouchAfterInputCancellation(me)) return true;
         final int action = me.getActionMasked();
         final int pointerCount = me.getPointerCount();
         final int oldPointerCount = mOldPointerCount;
@@ -1767,6 +1782,27 @@ public class LatinKeyboardBaseView extends View implements PointerTracker.UIProx
 
     protected boolean swipeDown() {
         return mKeyboardActionListener.swipeDown();
+    }
+
+    protected final boolean ignoreTouchAfterInputCancellation(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            mIgnoreTouchUntilDown = false;
+        }
+        return mIgnoreTouchUntilDown;
+    }
+
+    /** Drop in-flight touches at an editor boundary without dispatching key callbacks. */
+    void cancelPendingInput() {
+        mIgnoreTouchUntilDown = true;
+        mOldPointerCount = 1;
+        mHandler.cancelAllMessages();
+        for (PointerTracker tracker : mPointerTrackers) {
+            tracker.cancelPendingInput();
+        }
+        mPointerQueue.clear();
+        PointerTracker.clearSlideKeys();
+        if (mMiniKeyboard != null) mMiniKeyboard.cancelPendingInput();
+        dismissPreviewImmediately();
     }
 
     public void closing() {
