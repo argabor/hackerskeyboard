@@ -256,6 +256,12 @@ public class LatinIME extends InputMethodService implements
     private ModifierKeyState mAltKeyState = new ModifierKeyState();
     private ModifierKeyState mMetaKeyState = new ModifierKeyState();
     private ModifierKeyState mFnKeyState = new ModifierKeyState();
+    private final HeldModifier mHeldCtrl =
+            new HeldModifier(KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON);
+    private final HeldModifier mHeldAlt =
+            new HeldModifier(KeyEvent.META_ALT_ON | KeyEvent.META_ALT_LEFT_ON);
+    private final HeldModifier mHeldMeta =
+            new HeldModifier(KeyEvent.META_META_ON | KeyEvent.META_META_LEFT_ON);
 
     // Compose sequence handling
     private boolean mComposeMode = false;
@@ -789,13 +795,18 @@ public class LatinIME extends InputMethodService implements
         }
     }
 
-    @Override
-    public void onStartInput(EditorInfo attribute, boolean restarting) {
-        LatinKeyboardView inputView = mKeyboardSwitcher.getInputView();
+    private void cancelEditorTouches(LatinKeyboardView inputView) {
+        releaseHeldModifiers();
         if (inputView != null) {
             inputView.cancelPendingInput();
             inputView.closing();
         }
+    }
+
+    @Override
+    public void onStartInput(EditorInfo attribute, boolean restarting) {
+        LatinKeyboardView inputView = mKeyboardSwitcher.getInputView();
+        cancelEditorTouches(inputView);
         super.onStartInput(attribute, restarting);
         mEditorPrivacy = attribute == null ? EditorPrivacy.NO_EDITOR
                 : EditorPrivacy.from(attribute.inputType, attribute.imeOptions);
@@ -839,8 +850,7 @@ public class LatinIME extends InputMethodService implements
         if (inputView == null) {
             return;
         }
-        inputView.cancelPendingInput();
-        inputView.closing();
+        cancelEditorTouches(inputView);
 
         if (mRefreshKeyboardRequired) {
             mRefreshKeyboardRequired = false;
@@ -866,9 +876,6 @@ public class LatinIME extends InputMethodService implements
         mPredictionOnForMode = false;
         mCompletionOn = false;
         mCompletions = null;
-        mModCtrl = false;
-        mModAlt = false;
-        mModMeta = false;
         mModFn = false;
         mEnteredText = null;
         mSuggestionForceOn = false;
@@ -946,6 +953,9 @@ public class LatinIME extends InputMethodService implements
         }
         resetPrediction();
         loadSettings();
+        setModCtrl(false);
+        setModAlt(false);
+        setModMeta(false);
         updateShiftKeyState(attribute);
 
         mPredictionOnPref = (mCorrectionMode > 0 || mShowSuggestions);
@@ -990,11 +1000,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInput() {
-        LatinKeyboardView inputView = mKeyboardSwitcher.getInputView();
-        if (inputView != null) {
-            inputView.cancelPendingInput();
-            inputView.closing();
-        }
+        cancelEditorTouches(mKeyboardSwitcher.getInputView());
         super.onFinishInput();
         mEditorPrivacy = EditorPrivacy.NO_EDITOR;
         mEnableVoiceButton = false;
@@ -1010,6 +1016,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInputView(boolean finishingInput) {
+        releaseHeldModifiers();
         super.onFinishInputView(finishingInput);
         // Remove pending messages related to update suggestions.
         mHandler.removeMessages(MSG_UPDATE_SUGGESTIONS);
@@ -1513,6 +1520,7 @@ public class LatinIME extends InputMethodService implements
             // Input method selector is available as a button in the soft key area, so just launch
             // HK settings directly. This also works around the alert dialog being clipped
             // in Android O.
+            commitTyped(getCurrentInputConnection(), true);
             startActivity(settingsIntent(LatinIMESettings.class));
         } else {
             // Show an options menu with choices to change input method or open HK settings.
@@ -1594,6 +1602,44 @@ public class LatinIME extends InputMethodService implements
         return sKeyboardSettings.chordingMetaKey == 0;
     }
 
+    /** A modifier sent on touch-down must be released on the same connection. */
+    private static final class HeldModifier {
+        private final int mMetaState;
+        private InputConnection mConnection;
+        private KeyEvent mDown;
+
+        HeldModifier(int metaState) {
+            mMetaState = metaState;
+        }
+
+        void press(InputConnection connection, int keyCode) {
+            release();
+            if (connection == null || keyCode == 0) return; // Default: send only with a chord.
+            long now = SystemClock.uptimeMillis();
+            KeyEvent down = new KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, mMetaState);
+            if (connection.sendKeyEvent(down)) {
+                mConnection = connection;
+                mDown = down;
+            }
+        }
+
+        void release() {
+            if (mDown == null) return;
+            InputConnection connection = mConnection;
+            KeyEvent down = mDown;
+            mConnection = null;
+            mDown = null;
+            connection.sendKeyEvent(new KeyEvent(down.getDownTime(), SystemClock.uptimeMillis(),
+                    KeyEvent.ACTION_UP, down.getKeyCode(), 0, mMetaState));
+        }
+    }
+
+    private void releaseHeldModifiers() {
+        mHeldMeta.release();
+        mHeldAlt.release();
+        mHeldCtrl.release();
+    }
+
     private void sendModifiedKeyDownUp(int key) {
         sendModifiedKeyDownUp(key, isShiftMod());
     }
@@ -1608,9 +1654,7 @@ public class LatinIME extends InputMethodService implements
         }
     }
 
-    private void sendCtrlKey(InputConnection ic, boolean isDown, boolean chording) {
-        if (chording && delayChordingCtrlModifier()) return;
-
+    private void sendCtrlKey(InputConnection ic, boolean isDown) {
         int key = sKeyboardSettings.chordingCtrlKey;
         if (key == 0) key = KeyEvent.KEYCODE_CTRL_LEFT;
         int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON;
@@ -1621,9 +1665,7 @@ public class LatinIME extends InputMethodService implements
         }
     }
 
-    private void sendAltKey(InputConnection ic, boolean isDown, boolean chording) {
-        if (chording && delayChordingAltModifier()) return;
-
+    private void sendAltKey(InputConnection ic, boolean isDown) {
         int key = sKeyboardSettings.chordingAltKey;
         if (key == 0) key = KeyEvent.KEYCODE_ALT_LEFT;
         int meta = KeyEvent.META_ALT_ON | KeyEvent.META_ALT_LEFT_ON;
@@ -1634,9 +1676,7 @@ public class LatinIME extends InputMethodService implements
         }
     }
 
-    private void sendMetaKey(InputConnection ic, boolean isDown, boolean chording) {
-        if (chording && delayChordingMetaModifier()) return;
-
+    private void sendMetaKey(InputConnection ic, boolean isDown) {
         int key = sKeyboardSettings.chordingMetaKey;
         if (key == 0) key = KeyEvent.KEYCODE_META_LEFT;
         int meta = KeyEvent.META_META_ON | KeyEvent.META_META_LEFT_ON;
@@ -1654,28 +1694,28 @@ public class LatinIME extends InputMethodService implements
             sendShiftKey(ic, true);
         }
         if (mModCtrl && (!mCtrlKeyState.isChording() || delayChordingCtrlModifier())) {
-            sendCtrlKey(ic, true, false);
+            sendCtrlKey(ic, true);
         }
         if (mModAlt && (!mAltKeyState.isChording() || delayChordingAltModifier())) {
-            sendAltKey(ic, true, false);
+            sendAltKey(ic, true);
         }
         if (mModMeta && (!mMetaKeyState.isChording() || delayChordingMetaModifier())) {
-            sendMetaKey(ic, true, false);
+            sendMetaKey(ic, true);
         }
     }
 
     private void handleModifierKeysUp(boolean shifted, boolean sendKey) {
         InputConnection ic = getCurrentInputConnection();
         if (mModMeta && (!mMetaKeyState.isChording() || delayChordingMetaModifier())) {
-            if (sendKey) sendMetaKey(ic, false, false);
+            if (sendKey) sendMetaKey(ic, false);
             if (!mMetaKeyState.isChording()) setModMeta(false);
         }
         if (mModAlt && (!mAltKeyState.isChording() || delayChordingAltModifier())) {
-            if (sendKey) sendAltKey(ic, false, false);
+            if (sendKey) sendAltKey(ic, false);
             if (!mAltKeyState.isChording()) setModAlt(false);
         }
         if (mModCtrl && (!mCtrlKeyState.isChording()  || delayChordingCtrlModifier())) {
-            if (sendKey) sendCtrlKey(ic, false, false);
+            if (sendKey) sendCtrlKey(ic, false);
             if (!mCtrlKeyState.isChording()) setModCtrl(false);
         }
         if (shifted) {
@@ -3205,17 +3245,17 @@ public class LatinIME extends InputMethodService implements
                 && primaryCode == LatinKeyboardView.KEYCODE_CTRL_LEFT) {
             setModCtrl(!mModCtrl);
             mCtrlKeyState.onPress();
-            sendCtrlKey(ic, true, true);
+            mHeldCtrl.press(ic, sKeyboardSettings.chordingCtrlKey);
         } else if (distinctMultiTouch
                 && primaryCode == LatinKeyboardView.KEYCODE_ALT_LEFT) {
             setModAlt(!mModAlt);
             mAltKeyState.onPress();
-            sendAltKey(ic, true, true);
+            mHeldAlt.press(ic, sKeyboardSettings.chordingAltKey);
         } else if (distinctMultiTouch
                 && primaryCode == LatinKeyboardView.KEYCODE_META_LEFT) {
             setModMeta(!mModMeta);
             mMetaKeyState.onPress();
-            sendMetaKey(ic, true, true);
+            mHeldMeta.press(ic, sKeyboardSettings.chordingMetaKey);
         } else if (distinctMultiTouch
                 && primaryCode == LatinKeyboardView.KEYCODE_FN) {
             setModFn(!mModFn);
@@ -3237,7 +3277,6 @@ public class LatinIME extends InputMethodService implements
         // vibrate();
         final boolean distinctMultiTouch = mKeyboardSwitcher
                 .hasDistinctMultitouch();
-        InputConnection ic = getCurrentInputConnection();
         if (distinctMultiTouch && primaryCode == Keyboard.KEYCODE_SHIFT) {
             if (mShiftKeyState.isChording()) {
                 resetMultitouchShift();
@@ -3258,21 +3297,21 @@ public class LatinIME extends InputMethodService implements
             if (mCtrlKeyState.isChording()) {
                 setModCtrl(false);
             }
-            sendCtrlKey(ic, false, true);
+            mHeldCtrl.release();
             mCtrlKeyState.onRelease();
         } else if (distinctMultiTouch
                 && primaryCode == LatinKeyboardView.KEYCODE_ALT_LEFT) {
             if (mAltKeyState.isChording()) {
                 setModAlt(false);
             }
-            sendAltKey(ic, false, true);
+            mHeldAlt.release();
             mAltKeyState.onRelease();
         } else if (distinctMultiTouch
                 && primaryCode == LatinKeyboardView.KEYCODE_META_LEFT) {
             if (mMetaKeyState.isChording()) {
                 setModMeta(false);
             }
-            sendMetaKey(ic, false, true);
+            mHeldMeta.release();
             mMetaKeyState.onRelease();
         } else if (distinctMultiTouch
                 && primaryCode == LatinKeyboardView.KEYCODE_FN) {
