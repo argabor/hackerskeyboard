@@ -3474,12 +3474,15 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void loadVoiceSettings(SharedPreferences sp) {
-        final String voiceMode = sp.getString(PREF_VOICE_MODE,
-                getString(R.string.voice_mode_off));
-        boolean enableVoice = !voiceMode
-                .equals(getString(R.string.voice_mode_off));
-        boolean voiceOnPrimary = voiceMode
-                .equals(getString(R.string.voice_mode_main));
+        String offMode = getString(R.string.voice_mode_off);
+        String voiceMode;
+        try {
+            voiceMode = sp.getString(PREF_VOICE_MODE, offMode);
+        } catch (ClassCastException e) {
+            voiceMode = offMode;
+        }
+        boolean voiceOnPrimary = getString(R.string.voice_mode_main).equals(voiceMode);
+        boolean enableVoice = voiceOnPrimary || getString(R.string.voice_mode_symbols).equals(voiceMode);
         if (mKeyboardSwitcher != null
                 && (enableVoice != mEnableVoice || voiceOnPrimary != mVoiceOnPrimary)) {
             mKeyboardSwitcher.setVoiceMode(enableVoice && mEnableVoiceButton, voiceOnPrimary);

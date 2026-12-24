@@ -9,13 +9,16 @@
     <uses-feature android:name="android.hardware.faketouch" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
-    <!-- Dictionary add-on packages looked up by PluginManager -->
+    <!-- Dictionary add-ons and enabled legacy voice IMEs. -->
     <queries>
         <intent>
             <action android:name="org.pocketworkstation.DICT" />
         </intent>
         <intent>
             <action android:name="com.menny.android.anysoftkeyboard.DICTIONARY" />
+        </intent>
+        <intent>
+            <action android:name="android.view.InputMethod" />
         </intent>
     </queries>
 

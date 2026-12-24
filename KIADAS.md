@@ -18,7 +18,7 @@ Ebben a változatban nincs gyorsváltó másik billentyűzetre. A váltáshoz az
 - Teszteld a telepítést, a billentyűzet engedélyezését, a magyar kiosztást és a frissítést.
 - Az [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) szerint mellékeld a licencet, őrizd meg az eredeti szerzői jogi és alkalmazandó `NOTICE` közleményeket. Minden módosított fájlban jól láthatóan jelezd a módosítást.
 - Ellenőrizd, hogy a VoiceIME Java-forrásból fordul, és a régi `app/libs/voiceimeutils.jar` nincs a projektben. A forrás a [google-voice-typing-integration](https://github.com/ahmadkhan1/google-voice-typing-integration/tree/5763e36eab3167fdd15f9ff4cb86a7777cc74226) tárolóból származik, az F-Droid által is használt, rögzített `5763e36eab3167fdd15f9ff4cb86a7777cc74226` commitból. Őrizd meg az Apache 2.0 fejléceket, és jelöld a helyi módosításokat.
-- Ellenőrizd, hogy új telepítéskor a hangbevitel ki van kapcsolva, és a külön beszédfelismerő ablakot megnyitó tartalék megoldás (intent fallback) le van tiltva.
+- Ellenőrizd, hogy új telepítéskor a hangbevitel ki van kapcsolva, és a külön beszédfelismerő ablakot megnyitó tartalék megoldás (intent fallback) le van tiltva. Teszteld a mikrofongombot engedélyezett, kompatibilis hangbeviteli billentyűzettel és anélkül is. Android 11-től ehhez az `AndroidManifest.xml` `<queries>` részében szerepelnie kell az `android.view.InputMethod` műveletnek.
 - Ellenőrizd a kész APK engedélyeit: az `INTERNET` és a `RECORD_AUDIO` nem szerepelhet köztük.
 - Nézd át a nyitott lint-jelzéseket. A release build nem futtat automatikus lint-ellenőrzést, ezért a sikeres fordítás nem jelenti azt, hogy nincs nyitott hiba.
 
@@ -72,6 +72,6 @@ Ezeket a kiadási leírásban is közöld:
 - **Engedélyek:** az alkalmazás nem kér `INTERNET` és `RECORD_AUDIO` engedélyt.
 - **Helyi tanulás:** a billentyűzet a javaslatokhoz szavakat tárolhat az eszközön, és szavakat adhat az Android személyes szótárához. A jelszónak vagy személyre szabott tanulásból kizártnak jelölt mezőkben nem tanul, de ez az adott alkalmazás helyes jelölésétől függ.
 - **Biztonsági mentés:** az Android mentése tartalmazhatja a billentyűzet beállításait (shared preferences). A mentés helye az eszköztől és a mentési fióktól függ.
-- **Hangbevitel:** alapból ki van kapcsolva. Bekapcsolás után külön telepített szolgáltató, például a Google hangalapú gépelés végzi, saját engedélyekkel és adatkezelési feltételekkel; a hangot az interneten is továbbíthatja.
+- **Hangbevitel:** alapból ki van kapcsolva. Bekapcsolás után a mikrofongomb megpróbál átváltani egy kompatibilis Google hangbeviteli billentyűzetre. Ennek már telepítve kell lennie, és rendelkeznie kell a régebbi, `voice` típusú beviteli móddal; a billentyűzetet és ezt a módot is engedélyezni kell az Android beállításaiban. Az általános beszédfelismerő alkalmazások nem támogatottak, és nincs tartalék megoldás, ezért előfordulhat, hogy a gomb nem csinál semmit. A hangbeviteli billentyűzetre saját engedélyek és adatkezelési feltételek vonatkoznak; a hangot az interneten is továbbíthatja.
 
 Ezek a megoldások csökkentenek bizonyos kockázatokat, de nem jelentenek teljes biztonságot. A kiadási leírásban se állíts ilyet.

@@ -14,6 +14,8 @@
  * the License.
  */
 
+// Modified by the Argabor fork: discover and switch only to an enabled voice subtype.
+
 package com.google.android.voiceime;
 
 import android.content.Context;
@@ -22,9 +24,6 @@ import android.os.Build;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.InputMethodSubtype;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * Triggers a voice recognition using Google voice typing.
@@ -37,6 +36,16 @@ class ImeTrigger implements Trigger {
 
     private final InputMethodService mInputMethodService;
 
+    private static final class VoiceIme {
+        final String id;
+        final InputMethodSubtype subtype;
+
+        VoiceIme(String id, InputMethodSubtype subtype) {
+            this.id = id;
+            this.subtype = subtype;
+        }
+    }
+
     public ImeTrigger(InputMethodService inputMethodService) {
         mInputMethodService = inputMethodService;
     }
@@ -48,16 +57,14 @@ class ImeTrigger implements Trigger {
     public void startVoiceRecognition(String language) {
         InputMethodManager inputMethodManager = getInputMethodManager(mInputMethodService);
 
-        InputMethodInfo inputMethodInfo = getVoiceImeInputMethodInfo(inputMethodManager);
-
-        if (inputMethodInfo == null) {
+        VoiceIme voiceIme = findEnabledVoiceIme(inputMethodManager);
+        if (voiceIme == null) {
             return;
         }
 
         inputMethodManager.setInputMethodAndSubtype(mInputMethodService.getWindow().getWindow()
                 .getAttributes().token,
-                inputMethodInfo.getId(),
-                getVoiceImeSubtype(inputMethodManager, inputMethodInfo));
+                voiceIme.id, voiceIme.subtype);
     }
 
     private static InputMethodManager getInputMethodManager(InputMethodService inputMethodService) {
@@ -65,30 +72,19 @@ class ImeTrigger implements Trigger {
                 .getSystemService(Context.INPUT_METHOD_SERVICE);
     }
 
-    private InputMethodSubtype getVoiceImeSubtype(
-            InputMethodManager inputMethodManager, InputMethodInfo inputMethodInfo)
-            throws SecurityException,
-            IllegalArgumentException {
-        Map<InputMethodInfo, List<InputMethodSubtype>> map = inputMethodManager
-                .getShortcutInputMethodsAndSubtypes();
-        List<InputMethodSubtype> list = map.get(inputMethodInfo);
-        if (list != null && list.size() > 0) {
-            return list.get(0);
-        } else {
+    private static VoiceIme findEnabledVoiceIme(InputMethodManager inputMethodManager) {
+        if (inputMethodManager == null) {
             return null;
         }
-    }
-
-    private static InputMethodInfo getVoiceImeInputMethodInfo(InputMethodManager inputMethodManager)
-            throws SecurityException, IllegalArgumentException {
         for (InputMethodInfo inputMethodInfo : inputMethodManager.getEnabledInputMethodList()) {
-            for (int i = 0; i < inputMethodInfo.getSubtypeCount(); i++) {
-                InputMethodSubtype subtype = inputMethodInfo.getSubtypeAt(i);
+            if (!inputMethodInfo.getComponent().getPackageName()
+                    .startsWith(VOICE_IME_PACKAGE_PREFIX)) {
+                continue;
+            }
+            for (InputMethodSubtype subtype :
+                    inputMethodManager.getEnabledInputMethodSubtypeList(inputMethodInfo, true)) {
                 if (VOICE_IME_SUBTYPE_MODE.equals(subtype.getMode())) {
-                    if (inputMethodInfo.getComponent().getPackageName()
-                            .startsWith(VOICE_IME_PACKAGE_PREFIX)) {
-                        return inputMethodInfo;
-                    }
+                    return new VoiceIme(inputMethodInfo.getId(), subtype);
                 }
             }
         }
@@ -96,21 +92,14 @@ class ImeTrigger implements Trigger {
     }
 
     /**
-     * Returns true if an implementation of Voice IME is installed.
+     * Returns true if a compatible voice IME and voice subtype are enabled.
      */
     public static boolean isInstalled(InputMethodService inputMethodService) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.ICE_CREAM_SANDWICH) {
             return false;
         }
 
-        InputMethodInfo inputMethodInfo = getVoiceImeInputMethodInfo(
-                getInputMethodManager(inputMethodService));
-
-        if (inputMethodInfo == null) {
-            return false;
-        }
-
-        return inputMethodInfo.getSubtypeCount() > 0;
+        return findEnabledVoiceIme(getInputMethodManager(inputMethodService)) != null;
     }
 
     @Override

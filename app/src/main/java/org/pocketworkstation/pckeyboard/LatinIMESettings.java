@@ -250,8 +250,12 @@ public class LatinIMESettings extends PreferenceActivity
     }
 
     private void updateVoiceModeSummary() {
+        int index = mVoicePreference.findIndexOfValue(mVoicePreference.getValue());
+        if (index < 0) {
+            // Unknown value, for example from a restored backup: voice input is off.
+            index = mVoicePreference.findIndexOfValue(getString(R.string.voice_mode_off));
+        }
         mVoicePreference.setSummary(
-                getResources().getStringArray(R.array.voice_input_modes_summary)
-                [mVoicePreference.findIndexOfValue(mVoicePreference.getValue())]);
+                getResources().getStringArray(R.array.voice_input_modes_summary)[index]);
     }
 }

@@ -50,7 +50,7 @@ This version has no quick switch to another keyboard. Use Android's own settings
 - **No direct internet or microphone access.** The app does not request the `INTERNET` or `RECORD_AUDIO` permission.
 - **Learning on your device.** The keyboard can store words you type to improve suggestions, and can add words to Android's personal dictionary. It does not learn in fields that apps mark as passwords or as "no personalized learning". This relies on each app marking its fields correctly.
 - **Backups.** Android backup can include the keyboard's shared preferences, which hold its settings. Where backups go depends on your device and backup account.
-- **Voice input is off by default.** If you turn it on, the microphone key hands over to a separate voice typing app, such as Google voice typing. That app has its own permissions and privacy terms, and may send audio over the internet.
+- **Voice input is off by default.** If you turn it on, the microphone key attempts to switch to a compatible Google voice typing keyboard. That keyboard must already be installed and offer the older "voice" input mode this app looks for, and both the keyboard and that mode must be enabled in Android's settings. Ordinary speech recognition apps are not supported, and there is no fallback, so the key may do nothing on your device. The voice keyboard has its own permissions and privacy terms, and may send audio over the internet.
 
 Any keyboard handles sensitive text. These choices reduce some risks, but they are not a guarantee of security.
 

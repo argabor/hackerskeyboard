@@ -24,8 +24,10 @@ Original copyright and license headers are preserved in the source files.
    Source: https://github.com/ahmadkhan1/google-voice-typing-integration
    Commit: 5763e36eab3167fdd15f9ff4cb86a7777cc74226
    Path: VoiceImeUtils/src/com/google/android/voiceime/
-   Changes: VoiceRecognitionTrigger.java is modified. The fork disables the
-   IntentApiTrigger fallback and uses only an enabled voice input method.
+   Changes: VoiceRecognitionTrigger.java and ImeTrigger.java are modified.
+   The fork removes the IntentApiTrigger fallback and unused network and
+   receiver APIs. It attempts to switch only to a compatible enabled legacy
+   voice input method with an enabled voice subtype.
 
 Build tool (in the source repository, not part of the installed app)
 --------------------------------------------------------------------
