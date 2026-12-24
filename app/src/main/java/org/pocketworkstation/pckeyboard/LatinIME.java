@@ -1561,13 +1561,13 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void sendKeyDown(InputConnection ic, int key, int meta) {
-        long now = System.currentTimeMillis();
+        long now = SystemClock.uptimeMillis();
         if (ic != null) ic.sendKeyEvent(new KeyEvent(
                 now, now, KeyEvent.ACTION_DOWN, key, 0, meta));
     }
 
     private void sendKeyUp(InputConnection ic, int key, int meta) {
-        long now = System.currentTimeMillis();
+        long now = SystemClock.uptimeMillis();
         if (ic != null) ic.sendKeyEvent(new KeyEvent(
                 now, now, KeyEvent.ACTION_UP, key, 0, meta));
     }
@@ -1804,14 +1804,10 @@ public class LatinIME extends InputMethodService implements
                 // send ESC prefix for "Alt"
                 ic.commitText(Character.toString((char) 27), 1);
             }
-            ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,
-                    KeyEvent.KEYCODE_DPAD_CENTER));
-            ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,
-                    KeyEvent.KEYCODE_DPAD_CENTER));
-            ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,
-                    ctrlseq));
-            ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,
-                    ctrlseq));
+            sendKeyDown(ic, KeyEvent.KEYCODE_DPAD_CENTER, 0);
+            sendKeyUp(ic, KeyEvent.KEYCODE_DPAD_CENTER, 0);
+            sendKeyDown(ic, ctrlseq, 0);
+            sendKeyUp(ic, ctrlseq, 0);
         } else if (seq != null) {
             if (mModAlt) {
                 // send ESC prefix for "Alt"
@@ -1986,14 +1982,10 @@ public class LatinIME extends InputMethodService implements
                 // send ESC prefix
                 ic.commitText(Character.toString((char) 27), 1);
             }
-            ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,
-                    KeyEvent.KEYCODE_DPAD_CENTER));
-            ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,
-                    KeyEvent.KEYCODE_DPAD_CENTER));
-            ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,
-                    KeyEvent.KEYCODE_I));
-            ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,
-                    KeyEvent.KEYCODE_I));
+            sendKeyDown(ic, KeyEvent.KEYCODE_DPAD_CENTER, 0);
+            sendKeyUp(ic, KeyEvent.KEYCODE_DPAD_CENTER, 0);
+            sendKeyDown(ic, KeyEvent.KEYCODE_I, 0);
+            sendKeyUp(ic, KeyEvent.KEYCODE_I, 0);
         } else {
             sendModifiedKeyDownUp(KeyEvent.KEYCODE_TAB);
         }
