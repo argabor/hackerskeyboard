@@ -23,3 +23,6 @@ signing.properties
 keystore.properties
 *.pem
 *.key
+
+# Local tools, emulator and signing files; never commit.
+/local/
