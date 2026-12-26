@@ -112,8 +112,6 @@ public class LatinKeyboardView extends LatinKeyboardBaseView {
      * extension keyboard.
      */
     private boolean mDisableDisambiguation;
-    /** The distance threshold at which we start treating the touch session as a multi-touch */
-    private int mJumpThresholdSquare = Integer.MAX_VALUE;
     /** The y coordinate of the last row */
     private int mLastRowY;
     private int mExtensionLayoutResId = 0;
@@ -215,9 +213,7 @@ public class LatinKeyboardView extends LatinKeyboardBaseView {
             ((LatinKeyboard)oldKeyboard).keyReleased();
         }
         super.setKeyboard(newKeyboard);
-        // One-seventh of the keyboard width seems like a reasonable threshold
-        mJumpThresholdSquare = newKeyboard.getMinWidth() / 7;
-        mJumpThresholdSquare *= mJumpThresholdSquare;
+
         // Get Y coordinate of the last row based on the row count, assuming equal height
         int numRows = newKeyboard.mRowCount;
         mLastRowY = (newKeyboard.getHeight() * (numRows - 1)) / numRows;
@@ -294,7 +290,9 @@ public class LatinKeyboardView extends LatinKeyboardBaseView {
             // Check the distance and also if the move is not entirely within the bottom row
             // If it's only in the bottom row, it might be an intentional slide gesture
             // for language switching
-            if (distanceSquare > mJumpThresholdSquare
+            // One-seventh of the keyboard width seems like a reasonable threshold
+            final int jumpThreshold = getKeyboard().getMinWidth() / 7;
+            if (distanceSquare > jumpThreshold * jumpThreshold
                     && (mLastY < mLastRowY || y < mLastRowY)) {
                 // If we're not yet dropping events, start dropping and send an UP event
                 if (!mDroppingEvents) {

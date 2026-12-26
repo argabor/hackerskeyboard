@@ -85,6 +85,7 @@ public class LatinKeyboard extends Keyboard {
     private CharSequence m123Label;
     private boolean mCurrentlyInSpace;
     private SlidingLocaleDrawable mSlidingLocaleIcon;
+    private boolean mIsAutoCompletion;
     private int[] mPrefLetterFrequencies;
     private int mPrefLetter;
     private int mPrefLetterX;
@@ -262,6 +263,15 @@ public class LatinKeyboard extends Keyboard {
         return mExtensionKeyboard;
     }
 
+    @Override
+    public boolean fitToWidth(int availableWidth) {
+        if (!super.fitToWidth(availableWidth)) return false;
+        // These images are drawn to match the key width.
+        mSlidingLocaleIcon = null;
+        updateSymbolIcons(mIsAutoCompletion);
+        return true;
+    }
+
     public void updateSymbolIcons(boolean isAutoCompletion) {
         updateDynamicKeys();
         updateSpaceBarForLocale(isAutoCompletion);
@@ -404,6 +414,7 @@ public class LatinKeyboard extends Keyboard {
     }
 
     private void updateSpaceBarForLocale(boolean isAutoCompletion) {
+        mIsAutoCompletion = isAutoCompletion;
         if (mSpaceKey == null) return;
         // If application locales are explicitly selected.
         if (mLocale != null) {

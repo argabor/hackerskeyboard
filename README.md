@@ -2,7 +2,7 @@
 
 > **Modified version.** This is an independent fork of [Hacker's Keyboard](https://github.com/klausw/hackerskeyboard) by Klaus Weidner and contributors. This README and other files have been changed from the original. The original project does not maintain or support this fork.
 
-> **Test release: v1.42.0-beta.1.** This beta is for testing only and has been tried on a limited number of setups. Keep another keyboard installed and enabled, and please read [Known limits](#known-limits) before you install it.
+> **Test release: v1.42.0-beta.2.** This beta is for testing only and has been tried on a limited number of setups. Keep another keyboard installed and enabled, and please read [Known limits](#known-limits) before you install it.
 
 ## Overview ##
 
@@ -27,7 +27,7 @@ and Ukrainian (українська мова).
 
 ## Install ##
 
-Get test builds only from this project's **[Releases page](https://github.com/argabor/hackerskeyboard/releases)**. If v1.42.0-beta.1 is not listed there, it has not been published yet. The Play Store listing for Hacker's Keyboard is the original app, not this fork.
+Get test builds only from this project's **[Releases page](https://github.com/argabor/hackerskeyboard/releases)**. If v1.42.0-beta.2 is not listed there, it has not been published yet. The Play Store listing for Hacker's Keyboard is the original app, not this fork.
 
 1. Download the APK and compare its SHA-256 checksum with the one in the release notes.
 2. Install the APK, then enable **Argabor Hacker’s Keyboard** in Android's keyboard settings.

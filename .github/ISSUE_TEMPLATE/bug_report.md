@@ -27,7 +27,7 @@ Describe what should have happened.
 **Device and app**
  - Device: [e.g. Samsung Galaxy S24]
  - Android version: [e.g. 16]
- - Keyboard version: [e.g. 1.42.0-beta.1]
+ - Keyboard version: [e.g. 1.42.0-beta.2]
  - Installed from: [GitHub Releases, debug build, or built from source]
  - App where it happened, and its version:
 

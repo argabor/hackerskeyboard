@@ -15,14 +15,9 @@
 package org.pocketworkstation.pckeyboard;
 
 import android.annotation.TargetApi;
-import android.content.Context;
-import android.graphics.Insets;
 import android.os.Build;
-import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.WindowInsets;
-import android.view.WindowManager;
-import android.view.WindowMetrics;
 
 /**
  * Keeps the keyboard clear of the navigation bar on Android 15 and later, where
@@ -72,33 +67,5 @@ final class ImeInsets {
             public void onViewDetachedFromWindow(View view) {
             }
         });
-    }
-
-    /**
-     * Returns a copy of the metrics narrowed by navigation bars at the sides, as
-     * in landscape with button navigation, or null if no change is needed. The
-     * system already keeps the input method window itself between those bars.
-     */
-    static DisplayMetrics withoutSideNavigationBars(Context context, DisplayMetrics metrics) {
-        if (Build.VERSION.SDK_INT < EDGE_TO_EDGE_SDK) return null;
-        return narrowMetrics(context, metrics);
-    }
-
-    @TargetApi(EDGE_TO_EDGE_SDK)
-    private static DisplayMetrics narrowMetrics(Context context, DisplayMetrics metrics) {
-        WindowManager windowManager =
-                (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
-        WindowMetrics window = windowManager.getCurrentWindowMetrics();
-        Insets bars = window.getWindowInsets().getInsetsIgnoringVisibility(
-                WindowInsets.Type.navigationBars());
-        int available = window.getBounds().width() - bars.left - bars.right;
-        if (bars.left + bars.right == 0 || available <= 0
-                || available >= metrics.widthPixels) {
-            return null;
-        }
-        DisplayMetrics narrowed = new DisplayMetrics();
-        narrowed.setTo(metrics);
-        narrowed.widthPixels = available;
-        return narrowed;
     }
 }

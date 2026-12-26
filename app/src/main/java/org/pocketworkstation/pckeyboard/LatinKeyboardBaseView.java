@@ -273,7 +273,6 @@ public class LatinKeyboardBaseView extends View implements PointerTracker.UIProx
     private final Paint mPaintHint;
     private final Rect mPadding;
     private final Rect mClipRegion = new Rect(0, 0, 0, 0);
-    private int mViewWidth;
     // This map caches key label text height in pixel as value and key label text size as map key.
     private final HashMap<Integer, Integer> mTextHeightCache = new HashMap<Integer, Integer>();
     // Distance from horizontal center of the key, proportional to key label text height.
@@ -675,6 +674,10 @@ public class LatinKeyboardBaseView extends View implements PointerTracker.UIProx
         // Remove any pending messages, except dismissing preview
         mHandler.cancelKeyTimers();
         mHandler.cancelPopupPreview();
+        if (getWidth() > 0) {
+            // A touch in progress is matched to the new keys before the next measure pass.
+            keyboard.fitToWidth(getWidth() - getPaddingLeft() - getPaddingRight());
+        }
         mKeyboard = keyboard;
         // Disable correctionX and correctionY, it doesn't seem to work as intended.
         // mKeys = mKeyDetector.setKeyboard(keyboard, -getPaddingLeft(),-getPaddingTop() + mVerticalCorrection);
@@ -834,11 +837,14 @@ public class LatinKeyboardBaseView extends View implements PointerTracker.UIProx
             setMeasuredDimension(
                     getPaddingLeft() + getPaddingRight(), getPaddingTop() + getPaddingBottom());
         } else {
-            int width = mKeyboard.getMinWidth() + getPaddingLeft() + getPaddingRight();
-            if (MeasureSpec.getSize(widthMeasureSpec) < width + 10) {
-                int badWidth = MeasureSpec.getSize(widthMeasureSpec);
-                if (badWidth != width) Log.i(TAG, "ignoring unexpected width=" + badWidth);
+            int horizontalPadding = getPaddingLeft() + getPaddingRight();
+            if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED
+                    && mKeyboard.fitToWidth(
+                            MeasureSpec.getSize(widthMeasureSpec) - horizontalPadding)) {
+                computeProximityThreshold(mKeyboard);
+                invalidateAllKeys();
             }
+            int width = mKeyboard.getMinWidth() + horizontalPadding;
             Log.i(TAG, "onMeasure width=" + width);
             setMeasuredDimension(
                     width, mKeyboard.getHeight() + getPaddingTop() + getPaddingBottom());
@@ -869,7 +875,6 @@ public class LatinKeyboardBaseView extends View implements PointerTracker.UIProx
     public void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         Log.i(TAG, "onSizeChanged, w=" + w + ", h=" + h);
-        mViewWidth = w;
         // Release the buffer, if any and it will be reallocated on the next draw
         mBuffer = null;
     }
@@ -908,7 +913,6 @@ public class LatinKeyboardBaseView extends View implements PointerTracker.UIProx
     private void onBufferDraw(Canvas canvas) {
         //Log.i(TAG, "onBufferDraw called");
         if (/*mBuffer == null ||*/ mKeyboardChanged) {
-            mKeyboard.setKeyboardWidth(mViewWidth);
 //            if (mBuffer == null || mKeyboardChanged &&
 //                    (mBuffer.getWidth() != getWidth() || mBuffer.getHeight() != getHeight())) {
 //                // Make sure our bitmap is at least 1x1

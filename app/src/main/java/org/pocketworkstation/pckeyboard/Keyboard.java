@@ -14,6 +14,8 @@
  * the License.
  */
 
+// Modified by the Argabor Hacker's Keyboard fork for Android 16.
+
 package org.pocketworkstation.pckeyboard;
 
 import org.xmlpull.v1.XmlPullParserException;
@@ -136,6 +138,9 @@ public class Keyboard {
      * right side.
      */
     private int mTotalWidth;
+
+    /** Width as laid out for the full display width, or 0 before the first fitToWidth */
+    private int mNaturalWidth;
 
     /** List of keys in this keyboard */
     private List<Key> mKeys;
@@ -285,6 +290,11 @@ public class Keyboard {
         /** X coordinate of the key in the keyboard layout */
         public int x;
         private float realX;
+
+        /** Position and size as laid out for the full display width, see fitToWidth */
+        private int naturalX;
+        private int naturalWidth;
+        private int naturalGap;
         /** Y coordinate of the key in the keyboard layout */
         public int y;
         /** The current pressed state of this key */
@@ -1247,16 +1257,36 @@ public class Keyboard {
         mTotalHeight = y - mDefaultVerticalGap;
     }
 
-    public void setKeyboardWidth(int newWidth) {
-        Log.i(TAG, "setKeyboardWidth newWidth=" + newWidth + ", mTotalWidth=" + mTotalWidth);
-        if (newWidth <= 0) return;  // view not initialized?
-        if (mTotalWidth <= newWidth) return;  // it already fits
-        float scale = (float) newWidth / mDisplayWidth;
-        Log.i("PCKeyboard", "Rescaling keyboard: " + mTotalWidth + " => " + newWidth);
+    /**
+     * Shrinks the keys horizontally so that the keyboard fits the available width. The
+     * window can be narrower than the display, for example next to a camera cutout or a
+     * navigation bar at the side. Always scales from the original layout, so a cached
+     * keyboard can be fitted again when the available width changes.
+     *
+     * @return true if the key positions changed
+     */
+    public boolean fitToWidth(int availableWidth) {
+        if (availableWidth <= 0) return false;  // view not initialized?
+        if (mNaturalWidth == 0) {
+            mNaturalWidth = mTotalWidth;
+            for (Key key : mKeys) {
+                key.naturalX = key.x;
+                key.naturalWidth = key.width;
+                key.naturalGap = key.gap;
+            }
+        }
+        int newWidth = Math.min(mNaturalWidth, availableWidth);
+        if (newWidth == mTotalWidth) return false;
+        Log.i(TAG, "Rescaling keyboard: " + mTotalWidth + " => " + newWidth);
+        float scale = (float) newWidth / mNaturalWidth;
         for (Key key : mKeys) {
-            key.x = Math.round(key.realX * scale);
+            key.x = Math.round(key.naturalX * scale);
+            key.width = Math.round((key.naturalX + key.naturalWidth) * scale) - key.x;
+            key.gap = Math.round(key.naturalGap * scale);
         }
         mTotalWidth = newWidth;
+        mGridNeighbors = null;  // computed from the key positions
+        return true;
     }
 
     private void skipToEndOfRow(XmlResourceParser parser)

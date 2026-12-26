@@ -2,7 +2,7 @@
 
 This fork uses the application ID `io.github.argabor.hackerskeyboard`. The [original Hacker’s Keyboard](https://github.com/klausw/hackerskeyboard) uses `org.pocketworkstation.pckeyboard`. The two apps can be installed side by side, and this fork does not update the original. Debug and release builds of the fork share one application ID, so if their signatures differ, the debug build must be uninstalled first.
 
-**Current release: `v1.42.0-beta.1`, for testing only.** Official repository: [argabor/hackerskeyboard](https://github.com/argabor/hackerskeyboard).
+**Current release: `v1.42.0-beta.2`, for testing only.** Official repository: [argabor/hackerskeyboard](https://github.com/argabor/hackerskeyboard).
 
 ## Moving from a debug build
 
@@ -53,7 +53,7 @@ Enter passwords only when the tools prompt for them. Never publish the keystore 
 
 ## 3. Distribution options
 
-**GitHub Releases – free:** tag the tested commit after pushing it to the public repository, then create a [new release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository). The beta's tag is `v1.42.0-beta.1`; mark it as a pre-release. Attach the verified, signed APK, its SHA-256 checksum, the license and the release notes. Include the known limits below in the description. Do not publish debug APKs.
+**GitHub Releases – free:** tag the tested commit after pushing it to the public repository, then create a [new release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository). The beta's tag is `v1.42.0-beta.2`; mark it as a pre-release. Attach the verified, signed APK, its SHA-256 checksum, the license and the release notes. Include the known limits below in the description. Do not publish debug APKs.
 
 **F-Droid – free:** requires a separate application ID, a distinguishable name and icon, localized texts, meaningful improvements, active maintenance and free source code that anyone can build. VoiceIME is now built from source without a prebuilt JAR, but that alone does not mean the app will be accepted. Check the [inclusion policy](https://f-droid.org/en/docs/Inclusion_Policy/), then [submit the app](https://f-droid.org/en/docs/Submitting_to_F-Droid/). If the signatures differ, users cannot update directly from one release channel to another.
 
